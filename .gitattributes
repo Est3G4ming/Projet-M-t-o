@@ -1,0 +1,10 @@
+# Normalisation : Git deduit l'encodage, chaque OS recoit un checkout lisible.
+* text=auto
+
+# Binaires : jamais convertis.
+*.wav binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.pps[xx]x binary
