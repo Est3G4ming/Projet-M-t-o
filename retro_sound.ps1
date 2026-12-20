@@ -12,7 +12,15 @@ function global:Test-RetroSounds {
 }
 function global:Enable-RetroErrorBell {
     if ($Host.Name -ne 'ConsoleHost') { return }
-    if ($global:RetroPromptWrapped) { $global:RetroErrorEnabled = $true; return }
+    # Si notre enveloppe est toujours celle en service : simple
+    # reactivation. Si une autre extension a enveloppe par-dessus
+    # (chaine detournee), on re-enveloppe l invite actuelle plutot que
+    # de croire a tort que tout est deja en place.
+    if ($global:RetroPromptWrapped -and
+        [object]::ReferenceEquals(${function:global:prompt}, $global:RetroWrapperPrompt)) {
+        $global:RetroErrorEnabled = $true
+        return
+    }
     if (-not (Test-Path function:global:prompt)) { return }
     $global:RetroOriginalPrompt = ${function:global:prompt}
     $global:RetroErrorEnabled = $true
@@ -32,14 +40,26 @@ function global:Enable-RetroErrorBell {
 }
 function global:Disable-RetroErrorBell {
     $global:RetroErrorEnabled = $false
-    # Ne pas ecraser un nouveau prompt installe par une autre extension.
     if ($global:RetroPromptWrapped -and $global:RetroOriginalPrompt -and
         [object]::ReferenceEquals(${function:global:prompt}, $global:RetroWrapperPrompt)) {
+        # Cas normal : on remet l invite d origine.
         Set-Item -Path function:global:prompt -Value $global:RetroOriginalPrompt
+        $global:RetroPromptWrapped = $false
+        $global:RetroOriginalPrompt = $null
+        $global:RetroWrapperPrompt = $null
     }
-    $global:RetroPromptWrapped = $false
-    $global:RetroOriginalPrompt = $null
-    $global:RetroWrapperPrompt = $null
+    elseif ($global:RetroPromptWrapped) {
+        # Chaine detournee par une autre extension : on desactive
+        # seulement. On conserve RetroOriginalPrompt, car l enveloppe
+        # tierce appelle encore notre ancienne enveloppe interne, qui
+        # reference cette variable.
+        $global:RetroPromptWrapped = $false
+    }
+    else {
+        $global:RetroPromptWrapped = $false
+        $global:RetroOriginalPrompt = $null
+        $global:RetroWrapperPrompt = $null
+    }
 }
 # Noms V1 conserves pour la commande d'activation/desactivation d'erreur.
 function global:Enable-RetroErrorBeep { Enable-RetroErrorBell }

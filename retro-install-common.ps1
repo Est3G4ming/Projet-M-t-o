@@ -17,6 +17,8 @@ $script:RetroInstalledFiles = @(
 )
 
 $script:RetroSchemeName = 'CRT Rouge MDA'
+$script:RetroFontFace = 'PxPlus IBM VGA 9x16'
+$script:RetroVersion = '3.1.0'
 
 # Schema JSON de la couleur, a fusionner dans profiles -> schemes.
 $script:RetroSchemeJson = @'
@@ -88,9 +90,13 @@ function ConvertFrom-Jsonc {
             }
             if ($next -eq '*') {
                 $i += 2
-                while ($i -lt $len -and -not ($Text[$i] -eq '*' -and ($i + 1) -lt $len -and $Text[$i + 1] -eq '/')) { $i++ }
+                $closed = $false
+                while ($i -lt $len) {
+                    if ($Text[$i] -eq '*' -and ($i + 1) -lt $len -and $Text[$i + 1] -eq '/') { $closed = $true; break }
+                    $i++
+                }
+                if (-not $closed) { throw 'JSONC : commentaire bloc /* non ferme.' }
                 $i += 2
-                if ($i -gt $len) { $i = $len }
                 continue
             }
         }
@@ -155,6 +161,20 @@ function Read-TextFilePreservingEncoding {
         $result.Text = (New-Object System.Text.UTF8Encoding($false)).GetString($bytes, 3, $bytes.Length - 3)
         return $result
     }
+    # UTF-32 LE/BE : a detecter AVANT UTF-16, car un BOM UTF-32 LE
+    # (FF FE 00 00) commence aussi par FF FE.
+    if ($bytes.Length -ge 4 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE -and $bytes[2] -eq 0x00 -and $bytes[3] -eq 0x00) {
+        $result.Encoding = [System.Text.Encoding]::UTF32
+        $result.WriteBom = $true
+        $result.Text = [System.Text.Encoding]::UTF32.GetString($bytes, 4, $bytes.Length - 4)
+        return $result
+    }
+    if ($bytes.Length -ge 4 -and $bytes[0] -eq 0x00 -and $bytes[1] -eq 0x00 -and $bytes[2] -eq 0xFE -and $bytes[3] -eq 0xFF) {
+        $result.Encoding = New-Object System.Text.UTF32Encoding($true, $true)
+        $result.WriteBom = $true
+        $result.Text = $result.Encoding.GetString($bytes, 4, $bytes.Length - 4)
+        return $result
+    }
     if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
         $result.Encoding = [System.Text.Encoding]::Unicode
         $result.WriteBom = $true
@@ -203,7 +223,26 @@ function Write-TextFileWithEncoding {
             $bytes = $combined
         }
     }
-    [System.IO.File]::WriteAllBytes($Path, $bytes)
+    # Ecriture atomique : fichier temporaire dans le meme dossier puis
+    # remplacement. Un plantement en cours d ecriture ne peut donc pas
+    # corrompre le fichier de l utilisateur.
+    $dir = [System.IO.Path]::GetDirectoryName($Path)
+    if ([string]::IsNullOrEmpty($dir)) { $dir = '.' }
+    $tmp = $Path + '.retro-tmp-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    try {
+        [System.IO.File]::WriteAllBytes($tmp, $bytes)
+        if ([System.IO.File]::Exists($Path)) {
+            [System.IO.File]::Replace($tmp, $Path, $null)
+        }
+        else {
+            [System.IO.File]::Move($tmp, $Path)
+        }
+    }
+    finally {
+        if ([System.IO.File]::Exists($tmp)) {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # --- Fusion de proprietes JSON -------------------------------------------
@@ -238,6 +277,53 @@ function Test-JsonProperty {
     return ($null -ne $Object.PSObject.Properties[$Name])
 }
 
+function Get-JsonPropertyPath {
+    # Acces a une propriete imbriquee, separateur '/' (une cle peut
+    # contenir un point, par exemple experimental.pixelShaderPath).
+    # Exemple : 'profiles/defaults/font/face'. Renvoie $null si un
+    # maillon manque ou vaut null.
+    param(
+        $Object,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+    $node = $Object
+    foreach ($seg in $Path.Split('/')) {
+        if ($null -eq $node) { return $null }
+        $node = Get-JsonProperty $node $seg
+    }
+    return $node
+}
+
+function Test-JsonPropertyPath {
+    # Vrai si tout le chemin existe (derniere propriete presente, meme
+    # si sa valeur est $null).
+    param(
+        $Object,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+    $segments = $Path.Split('/')
+    $node = $Object
+    for ($i = 0; $i -lt $segments.Count; $i++) {
+        if ($null -eq $node) { return $false }
+        if (-not (Test-JsonProperty $node $segments[$i])) { return $false }
+        if ($i -eq $segments.Count - 1) { return $true }
+        $node = Get-JsonProperty $node $segments[$i]
+    }
+    return $false
+}
+
+function Test-JsonPropertyEqual {
+    # Comparaison structurelle : le -eq de PowerShell est casse sur les
+    # tableaux (bellSound accepte un tableau) et ignore la casse. On
+    # compare serialise en JSON, methode exacte et insensitive au type.
+    param($A, $B)
+    if ($null -eq $A -and $null -eq $B) { return $true }
+    if ($null -eq $A -or $null -eq $B) { return $false }
+    $ja = ConvertTo-Json -InputObject $A -Depth 20 -Compress
+    $jb = ConvertTo-Json -InputObject $B -Depth 20 -Compress
+    return ($ja -ceq $jb)
+}
+
 # --- Reglages retro a fusionner ------------------------------------------
 
 function Get-RetroDefaults {
@@ -259,7 +345,7 @@ function Get-RetroDefaults {
         $font = New-Object PSObject
         Set-JsonProperty $defaults 'font' $font
     }
-    Set-JsonProperty $font 'face' 'PxPlus IBM VGA 9x16'
+    Set-JsonProperty $font 'face' $script:RetroFontFace
     Set-JsonProperty $defaults 'scrollbarState' 'hidden'
     Set-JsonProperty $defaults 'useAcrylic' $false
     return $defaults
@@ -283,22 +369,54 @@ function Add-JsonArrayItem {
         foreach ($x in $list) { [void]$mutable.Add($x) }
         $list = $mutable
     }
+    elseif ($list -isnot [System.Collections.IList]) {
+        throw "Propriete '$Name' : un tableau est attendu (obtenu : $($list.GetType().Name))."
+    }
     [void]$list.Add($Item)
     Set-JsonProperty $Object $Name $list
 }
 
 function Add-RetroScheme {
-    # Ajoute le schema "CRT Rouge MDA" s'il n'existe pas deja.
+    # Ajoute le schema "CRT Rouge MDA" s'il n'existe pas deja, ou le
+    # met a jour si le schema embarque a change entre versions (sinon
+    # les installations existantes garderaient l ancien pour toujours).
     param([Parameter(Mandatory = $true)]$Settings)
+    $scheme = ConvertFrom-Json -InputObject $script:RetroSchemeJson
     $schemes = Get-JsonProperty $Settings 'schemes'
     if ($null -ne $schemes) {
         foreach ($s in $schemes) {
-            if ((Get-JsonProperty $s 'name') -eq $script:RetroSchemeName) { return $false }
+            if ((Get-JsonProperty $s 'name') -eq $script:RetroSchemeName) {
+                if (Test-JsonPropertyEqual $s $scheme) { return $false }
+                # Remplacement en place, meme position dans la liste.
+                $updated = New-Object System.Collections.ArrayList
+                foreach ($x in $schemes) {
+                    if ((Get-JsonProperty $x 'name') -eq $script:RetroSchemeName) { [void]$updated.Add($scheme) }
+                    else { [void]$updated.Add($x) }
+                }
+                Set-JsonProperty $Settings 'schemes' $updated
+                return $true
+            }
         }
     }
-    $scheme = ConvertFrom-Json -InputObject $script:RetroSchemeJson
     Add-JsonArrayItem -Object $Settings -Name 'schemes' -Item $scheme | Out-Null
     return $true
+}
+
+function Test-RetroActionIsOurs {
+    # Une entree d action correspond a celle installee par le projet
+    # (formes modernes et anciennes de Windows Terminal). Source
+    # unique : utilisee a l installation ET a la desinstallation.
+    param($Action)
+    if ($null -eq $Action) { return $false }
+    $id = Get-JsonProperty $Action 'id'
+    if ($id -eq 'Terminal.ToggleShaderEffects') { return $true }
+    $cmd = Get-JsonProperty $Action 'command'
+    if ($cmd -is [string] -and $cmd -eq 'toggleShaderEffects') { return $true }
+    if ($null -ne $cmd -and $cmd -isnot [string]) {
+        $action = Get-JsonProperty $cmd 'action'
+        if ($action -eq 'toggleShaderEffects') { return $true }
+    }
+    return $false
 }
 
 function Test-RetroActionPresent {
@@ -307,14 +425,7 @@ function Test-RetroActionPresent {
     param($ActionList)
     if ($null -eq $ActionList) { return $false }
     foreach ($a in $ActionList) {
-        $id = Get-JsonProperty $a 'id'
-        if ($id -eq 'Terminal.ToggleShaderEffects') { return $true }
-        $cmd = Get-JsonProperty $a 'command'
-        if ($cmd -is [string] -and $cmd -eq 'toggleShaderEffects') { return $true }
-        if ($null -ne $cmd -and $cmd -isnot [string]) {
-            $action = Get-JsonProperty $cmd 'action'
-            if ($action -eq 'toggleShaderEffects') { return $true }
-        }
+        if (Test-RetroActionIsOurs $a) { return $true }
     }
     return $false
 }
@@ -348,10 +459,16 @@ function Set-RetroSettings {
         $profiles = New-Object PSObject
         Set-JsonProperty $Settings 'profiles' $profiles
     }
+    if ($profiles -is [string] -or $profiles -is [System.Array] -or $profiles -is [System.ValueType]) {
+        throw "settings.json invalide : profiles doit etre un objet JSON (obtenu : $($profiles.GetType().Name))."
+    }
     $defaults = Get-JsonProperty $profiles 'defaults'
     if ($null -eq $defaults) {
         $defaults = New-Object PSObject
         Set-JsonProperty $profiles 'defaults' $defaults
+    }
+    if ($defaults -is [string] -or $defaults -is [System.Array] -or $defaults -is [System.ValueType]) {
+        throw "settings.json invalide : profiles.defaults doit etre un objet JSON (obtenu : $($defaults.GetType().Name))."
     }
     $retroDefaults = Get-RetroDefaults -Dir $Dir
     foreach ($p in $retroDefaults.PSObject.Properties) {
@@ -360,22 +477,21 @@ function Set-RetroSettings {
             $font = Get-JsonProperty $defaults 'font'
             $face = $null
             if ($null -ne $font) { $face = Get-JsonProperty $font 'face' }
-            if ($face -ne 'PxPlus IBM VGA 9x16') {
+            if ($face -ne $script:RetroFontFace) {
                 if ($null -eq $font) {
                     $font = New-Object PSObject
                     Set-JsonProperty $defaults 'font' $font
                 }
-                Set-JsonProperty $font 'face' 'PxPlus IBM VGA 9x16'
+                Set-JsonProperty $font 'face' $script:RetroFontFace
                 $changed = $true
             }
             continue
         }
-        $same = $false
-        if ($null -ne $current -and $current -eq $p.Value) { $same = $true }
-        if (-not $same) {
-            Set-JsonProperty $defaults $p.Name $p.Value
-            $changed = $true
-        }
+        # Comparaison structurelle : le -eq casse sur les tableaux
+        # (bellSound peut en etre un) et ignore la casse.
+        if (Test-JsonPropertyEqual $current $p.Value) { continue }
+        Set-JsonProperty $defaults $p.Name $p.Value
+        $changed = $true
     }
     if (Add-RetroScheme $Settings) { $changed = $true }
     if (Add-RetroActions $Settings) { $changed = $true }

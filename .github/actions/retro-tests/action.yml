@@ -1,0 +1,30 @@
+name: 'Suite de tests Terminal Retro'
+description: 'Execute tests/test-retro.ps1 dans un processus enfant et publie une annotation GitHub en cas d echec'
+inputs:
+  shell:
+    description: 'Interpreteur a utiliser : powershell ou pwsh'
+    required: true
+  title:
+    description: "Titre de l'annotation en cas d echec"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Suite de tests
+      shell: ${{ inputs.shell }}
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $child = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'powershell.exe' } else { 'pwsh' }
+        $out = @( & $child -NoProfile -ExecutionPolicy Bypass -File ./tests/test-retro.ps1 2>&1 |
+            ForEach-Object { "$_" } )
+        $code = $LASTEXITCODE
+        if ($null -eq $code) { $code = 1 }
+        $out | ForEach-Object { Write-Host $_ }
+        if ($code -ne 0) {
+          $ansi = [char]27
+          $head = ($out | Select-Object -First 10) -join ' | '
+          $tail = ($out | Select-Object -Last 60) -join ' | '
+          $clean = ($head + ' [...] ' + $tail) -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
+          Write-Host "::error title=Echec tests ${{ inputs.title }} (code $code)::$clean"
+          exit $code
+        }

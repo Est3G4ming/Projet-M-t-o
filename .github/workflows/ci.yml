@@ -16,21 +16,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Suite de tests (powershell.exe 5.1)
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $out = @( & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test-retro.ps1 2>&1 |
-              ForEach-Object { "$_" } )
-          $code = $LASTEXITCODE
-          if ($null -eq $code) { $code = 1 }
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) {
-            $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
-            Write-Host "::error title=Echec tests PS 5.1 (code $code)::$clean"
-            exit $code
-          }
+      - name: Suite de tests
+        uses: ./.github/actions/retro-tests
+        with:
+          shell: powershell
+          title: PS 5.1
 
   test-windows-pwsh:
     name: Tests - PowerShell 7 (Windows)
@@ -39,21 +29,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Suite de tests (pwsh)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $out = @( & pwsh -NoProfile -File ./tests/test-retro.ps1 2>&1 |
-              ForEach-Object { "$_" } )
-          $code = $LASTEXITCODE
-          if ($null -eq $code) { $code = 1 }
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) {
-            $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
-            Write-Host "::error title=Echec tests pwsh Windows (code $code)::$clean"
-            exit $code
-          }
+      - name: Suite de tests
+        uses: ./.github/actions/retro-tests
+        with:
+          shell: pwsh
+          title: pwsh Windows
 
   test-linux-pwsh:
     name: Tests - PowerShell 7 (Linux)
@@ -62,21 +42,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Suite de tests (pwsh)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $out = @( & pwsh -NoProfile -File ./tests/test-retro.ps1 2>&1 |
-              ForEach-Object { "$_" } )
-          $code = $LASTEXITCODE
-          if ($null -eq $code) { $code = 1 }
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) {
-            $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
-            Write-Host "::error title=Echec tests pwsh Linux (code $code)::$clean"
-            exit $code
-          }
+      - name: Suite de tests
+        uses: ./.github/actions/retro-tests
+        with:
+          shell: pwsh
+          title: pwsh Linux
 
       - name: Hygiene du depot
         run: |
@@ -89,8 +59,9 @@ jobs:
             exit 1
           fi
           # Aucune cle API ne doit atterrir dans les fichiers suivis.
-          if git grep -nE "appid['\"]?\s*[:=]\s*['\"][0-9a-f]{32}['\"]"; then
-            echo '::error::clé API en clair détectée'
+          # (appid OpenWeather, jetons GitHub, cles OpenAI, AWS, Slack...)
+          if git grep -nE "appid['\"]?\s*[:=]\s*['\"][0-9a-f]{32}['\"]|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}"; then
+            echo '::error::clé potentiellement secrète en clair détectée'
             exit 1
           fi
           # Les fichiers hors sujet ne doivent pas revenir.
@@ -108,3 +79,28 @@ jobs:
             exit 1
           fi
           echo 'Hygiène du dépôt : OK'
+
+  lint-psscriptanalyzer:
+    name: Lint - PSScriptAnalyzer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Installation de PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -Repository PSGallery -SkipPublisherCheck
+
+      - name: Analyse statique
+        shell: pwsh
+        run: |
+          $results = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning)
+          foreach ($r in $results) {
+            Write-Host ("{0} [{1}:{2}] {3}" -f $r.Severity, $r.ScriptName, $r.Line, $r.RuleName)
+          }
+          $errors = @($results | Where-Object { $_.Severity -eq 'Error' })
+          if ($errors.Count -gt 0) {
+            Write-Host "::error title=PSScriptAnalyzer::$($errors.Count) erreur(s) de regle"
+            exit 1
+          }
+          Write-Host 'PSScriptAnalyzer : aucune erreur.'

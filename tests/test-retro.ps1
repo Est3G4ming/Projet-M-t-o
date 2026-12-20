@@ -51,7 +51,9 @@ Assert-True ((prompt) -eq 'autre invite> ') 'Une invite externe a ete ecrasee'
 . (Join-Path $root 'boot_retro.ps1')
 Assert-True ($global:RetroBootClearAfter -eq $true) 'Valeur par defaut du boot incorrecte'
 $global:RetroBootClearAfter = $false
+$global:RetroBootDelayScale = 0
 $boot = Show-RetroBoot 6>&1 | Out-String
+$global:RetroBootDelayScale = 1.0
 Assert-True ($boot -match 'IBM Personal Computer' -and $boot -match 'Starting MS-DOS') 'Sequence de boot incomplete'
 
 . (Join-Path $root 'psreadline_retro.ps1')
@@ -102,6 +104,15 @@ Assert-True (-not $settingsRaw.Contains("`t")) 'settings.json ne doit pas conten
 $projectSettings = ConvertFrom-Jsonc -Text $settingsRaw
 $schemeMatches = @($projectSettings.schemes | Where-Object { $_.name -eq 'CRT Rouge MDA' })
 Assert-True ($schemeMatches.Count -eq 1) 'Schema CRT Rouge MDA absent ou en double'
+# Le schema embarque dans retro-install-common.ps1 doit etre
+# STRICTEMENT identique a celui de settings.json (source unique de
+# verite : toute divergence casserait les installs silencieusement).
+$embeddedScheme = ConvertFrom-Json -InputObject $script:RetroSchemeJson
+Assert-True (@($projectSettings.schemes[0].PSObject.Properties).Count -eq @($embeddedScheme.PSObject.Properties).Count) 'Schema : nombre de proprietes different du schema embarque'
+foreach ($prop in $embeddedScheme.PSObject.Properties) {
+    $projValue = Get-JsonProperty $projectSettings.schemes[0] $prop.Name
+    Assert-True ((ConvertTo-Json $prop.Value) -ceq (ConvertTo-Json $projValue)) "Schema : propriete $($prop.Name) en ecarts avec le schema embarque"
+}
 Assert-True (@($projectSettings.profiles.list | Where-Object { $_.guid -eq $projectSettings.defaultProfile }).Count -eq 1) 'defaultProfile absent de profiles.list'
 $shaderPath = $projectSettings.profiles.defaults.'experimental.pixelShaderPath'
 Assert-True ($shaderPath.StartsWith('%USERPROFILE%')) 'Le chemin du shader doit etre portable (%USERPROFILE%)'
@@ -119,7 +130,8 @@ $nonAscii = $false
 foreach ($b in $hlslBytes) { if ($b -gt 127) { $nonAscii = $true; break } }
 Assert-True (-not $nonAscii) 'Le shader doit rester en ASCII pur (compatibilite compilateur)'
 $hlslRaw = Get-Content -LiteralPath $hlslFile -Raw
-$hlslNoComments = [regex]::Replace($hlslRaw, '(?m)//.*$', '')
+$hlslNoComments = [regex]::Replace($hlslRaw, '(?s)/\*.*?\*/', '')
+$hlslNoComments = [regex]::Replace($hlslNoComments, '(?m)//.*$', '')
 $open = ([regex]::Matches($hlslNoComments, '\{')).Count
 $close = ([regex]::Matches($hlslNoComments, '\}')).Count
 Assert-True ($open -eq $close) "Accolades desequilibrees dans le shader ($open/$close)"
@@ -273,6 +285,78 @@ try {
     $afterSettings = [System.IO.File]::ReadAllBytes($iSettings)
     Assert-True ($afterSettings.Length -eq $beforeSettings.Length -and
         (Compare-Object $afterSettings $beforeSettings -SyncWindow 0).Count -eq 0) 'WhatIf : settings.json modifie'
+
+    # 7. -WhatIf de la desinstallation ne modifie rien.
+    & $installer -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile
+    $beforeProfile = Get-Content -LiteralPath $iProfile -Raw
+    $beforeSettings = [System.IO.File]::ReadAllBytes($iSettings)
+    $beforeState = Test-Path -LiteralPath (Join-Path $iDir 'retro-install.state.json')
+    & $installer -WhatIf -Uninstall -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile 6>$null
+    Assert-True ((Get-Content -LiteralPath $iProfile -Raw) -eq $beforeProfile) 'WhatIf desinstallation : profil modifie'
+    $afterSettings = [System.IO.File]::ReadAllBytes($iSettings)
+    Assert-True ($afterSettings.Length -eq $beforeSettings.Length -and
+        (Compare-Object $afterSettings $beforeSettings -SyncWindow 0).Count -eq 0) 'WhatIf desinstallation : settings modifie'
+    Assert-True ((Test-Path -LiteralPath (Join-Path $iDir 'retro-install.state.json')) -eq $beforeState) 'WhatIf desinstallation : etat modifie'
+    # Desinstallation reelle pour repartir d un profil propre.
+    & $installer -Uninstall -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile
+
+    # 8. -NoProfile : le profil n est pas touche, les reglages si.
+    & $installer -NoProfile -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile
+    $pText = Get-Content -LiteralPath $iProfile -Raw
+    Assert-True (-not $pText.Contains($script:RetroMarkerBegin)) 'NoProfile : bloc ajoute quand meme'
+    Assert-True (Test-Path -LiteralPath (Join-Path $iDir 'retro-install.state.json')) 'NoProfile : etat absent'
+    $settingsObj = ConvertFrom-Jsonc -Text (Get-Content -LiteralPath $iSettings -Raw)
+    Assert-True ($settingsObj.profiles.defaults.colorScheme -eq 'CRT Rouge MDA') 'NoProfile : settings non appliques'
+    & $installer -Uninstall -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile
+    $settingsObj = ConvertFrom-Jsonc -Text (Get-Content -LiteralPath $iSettings -Raw)
+    Assert-True ($settingsObj.profiles.defaults.colorScheme -eq 'Campbell') 'NoProfile : settings non restaures apres desinstallation'
+
+    # 9. Profil UTF-16 : l encodage (BOM compris) doit survivre au
+    # aller-retour installation / desinstallation.
+    $u16Path = Join-Path $itestRoot 'profile-utf16.ps1'
+    $u16Enc = [System.Text.Encoding]::Unicode
+    $u16Original = "Write-Host 'profil utf16'`r`n"
+    [System.IO.File]::WriteAllText($u16Path, $u16Original, $u16Enc)
+    & $installer -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $u16Path
+    $u16Bytes = [System.IO.File]::ReadAllBytes($u16Path)
+    Assert-True ($u16Bytes.Length -ge 4 -and $u16Bytes[0] -eq 0xFF -and $u16Bytes[1] -eq 0xFE) 'UTF16 : BOM perdu a l installation'
+    $u16Text = [System.Text.Encoding]::Unicode.GetString($u16Bytes)
+    Assert-True ($u16Text.Contains("Write-Host 'profil utf16'")) 'UTF16 : contenu original perdu'
+    Assert-True ($u16Text.Contains($script:RetroMarkerBegin)) 'UTF16 : bloc absent'
+    & $installer -Uninstall -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $u16Path
+    $u16Bytes2 = [System.IO.File]::ReadAllBytes($u16Path)
+    Assert-True ($u16Bytes2.Length -ge 4 -and $u16Bytes2[0] -eq 0xFF -and $u16Bytes2[1] -eq 0xFE) 'UTF16 : BOM perdu a la desinstallation'
+    $u16Text2 = [System.Text.Encoding]::Unicode.GetString($u16Bytes2)
+    Assert-True ($u16Text2.Contains("Write-Host 'profil utf16'")) 'UTF16 : contenu original perdu apres desinstallation'
+    Assert-True (-not $u16Text2.Contains($script:RetroMarkerBegin)) 'UTF16 : bloc encore present apres desinstallation'
+
+    # 10. settings.json corrompu : erreur, et surtout RIEN n est ecrit.
+    $corruptPath = Join-Path $itestRoot 'corrupt.json'
+    [System.IO.File]::WriteAllText($corruptPath, '{ "profiles": { "defaults": ', $utf8NoBom)
+    $threw = $false
+    try {
+        & $installer -NoProfile -TargetDir $iDir -SettingsPath $corruptPath -ProfilePath $iProfile | Out-Null
+    }
+    catch { $threw = $true }
+    Assert-True $threw 'Installation : settings corrompu accepte silencieusement'
+    Assert-True ((Get-Content -LiteralPath $corruptPath -Raw) -eq '{ "profiles": { "defaults": ') 'Installation : settings corrompu ecrase'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $iDir 'retro-install.state.json'))) 'Installation : etat ecrit malgre l echec'
+    # Les fichiers sont copies avant le settings : nettoyage manuel.
+    foreach ($name in $script:RetroInstalledFiles) {
+        $f = Join-Path $iDir $name
+        if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+    }
+
+    # 11. -RestoreSettings sans sauvegarde : message propre, aucun
+    # changement, aucune exception.
+    foreach ($b in @(Get-ChildItem -LiteralPath $itestRoot -Filter 'settings.json.retro-backup-*' -File)) {
+        Remove-Item -LiteralPath $b.FullName -Force
+    }
+    $before11 = [System.IO.File]::ReadAllBytes($iSettings)
+    & $installer -Uninstall -RestoreSettings -TargetDir $iDir -SettingsPath $iSettings -ProfilePath $iProfile
+    $after11 = [System.IO.File]::ReadAllBytes($iSettings)
+    Assert-True ($before11.Length -eq $after11.Length -and
+        (Compare-Object $before11 $after11 -SyncWindow 0).Count -eq 0) 'RestoreSettings sans backup : settings modifie'
 }
 finally {
     if (Test-Path -LiteralPath $itestRoot) { Remove-Item -LiteralPath $itestRoot -Recurse -Force }

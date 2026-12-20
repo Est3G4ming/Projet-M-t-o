@@ -48,6 +48,8 @@
 #define SCAN_DRIFT  0.0     // derive scanlines px/s (0 = fixes, authentique)
 #define WARMUP      0.0     // flash d'allumage : 0 = off (rejoue tous les 1000 s a cause de la boucle Time de WT ; mettre 0.5 pour l'activer quand meme)
 #define PERSIST     0.08    // trainee phosphore verticale (0 = off)
+#define TAUI        6.2831853   // 2*pi, evite la repetition des decimales
+#define LUMA        float3(0.299, 0.587, 0.114)  // ponderation de luminance
 
 Texture2D shaderTexture;
 SamplerState samplerState;
@@ -110,11 +112,11 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
         float3 v3 = shaderTexture.Sample(samplerState, sampleUv + float2(0.0,  4.0 * texel.y)).rgb;
         float3 v4 = shaderTexture.Sample(samplerState, sampleUv + float2(0.0, -4.0 * texel.y)).rgb;
         float3 vbloom = (v1 + v2 + v3 + v4) * 0.25;
-        float vLum = dot(vbloom, float3(0.299, 0.587, 0.114));
+        float vLum = dot(vbloom, LUMA);
         col += vbloom * PERSIST * saturate(vLum);
     }
 
-    float lum = dot(base, float3(0.299, 0.587, 0.114));
+    float lum = dot(base, LUMA);
 
     // --- Scanlines ALIG NEES sur la grille VGA ---
     // Avec pixelisation : 1 cycle par ligne de pixel VGA (400 lignes).
@@ -123,13 +125,13 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     if (PIXELISE)
     {
         float scanCoord = uv.y * 400.0 + Time * SCAN_DRIFT * 0.01;
-        scanPhase = 0.5 + 0.5 * cos(scanCoord * 6.2831853);
+        scanPhase = 0.5 + 0.5 * cos(scanCoord * TAUI);
     }
     else
     {
         float period = max(Scale * 3.0, 2.0);
         float scanPos = uv.y * Resolution.y + Time * SCAN_DRIFT;
-        scanPhase = 0.5 + 0.5 * cos(scanPos * 6.2831853 / period);
+        scanPhase = 0.5 + 0.5 * cos(scanPos * TAUI / period);
     }
     col *= 1.0 - SCANLINE * scanPhase * (0.45 + 0.55 * saturate(lum));
 
@@ -138,7 +140,7 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     if (APERTURE > 0.0)
     {
         float grilleCoord = uv.x * Resolution.x;
-        float gPhase = 0.5 + 0.5 * cos(grilleCoord * 6.2831853 / 3.0);
+        float gPhase = 0.5 + 0.5 * cos(grilleCoord * TAUI / 3.0);
         col *= 1.0 - APERTURE * gPhase * (0.45 + 0.55 * saturate(lum));
     }
 
@@ -156,8 +158,8 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     // --- Flicker faible (frac() pour la precision sur la duree) ---
     if (FLICKER > 0.0)
     {
-        float flick = 1.0 + FLICKER * (0.6 * sin(6.2831853 * frac(Time * 0.8))
-                                      + 0.4 * sin(6.2831853 * frac(Time * 2.1)));
+        float flick = 1.0 + FLICKER * (0.6 * sin(TAUI * frac(Time * 0.8))
+                                      + 0.4 * sin(TAUI * frac(Time * 2.1)));
         col *= flick;
     }
 

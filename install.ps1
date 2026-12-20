@@ -62,6 +62,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+if ($RestoreSettings -and -not $Uninstall) {
+    throw '-RestoreSettings n est valable qu avec -Uninstall.'
+}
+
 $commonFile = Join-Path $PSScriptRoot 'retro-install-common.ps1'
 if (-not (Test-Path -LiteralPath $commonFile)) {
     throw "Fichier manquant : retro-install-common.ps1 (doit se trouver dans le meme dossier que install.ps1)."
@@ -92,6 +96,29 @@ function Get-DefaultSettingsPath {
 
 if ([string]::IsNullOrEmpty($TargetDir)) { $TargetDir = Get-DefaultTargetDir }
 $TargetDir = [System.IO.Path]::GetFullPath($TargetDir)
+
+# Refuser les emplacements dangereux : racines de disque, dossiers
+# systemes, profil ou Documents (nos fichiers ne doivent jamais s y
+# installer en vrac, ni l uninstaller en supprimant au passage).
+$targetNorm = ($TargetDir -replace '[\\/]+$', '')
+if ($targetNorm -eq ([System.IO.Path]::GetPathRoot($TargetDir) -replace '[\\/]+$', '')) {
+    throw "Dossier cible refuse (racine de disque) : $TargetDir"
+}
+$forbiddenDirs = @(
+    [Environment]::GetFolderPath('Windows'),
+    [Environment]::GetFolderPath('ProgramFiles'),
+    [Environment]::GetFolderPath('ProgramFilesX86'),
+    [Environment]::GetFolderPath('MyDocuments'),
+    $HOME,
+    $env:USERPROFILE
+)
+foreach ($f in $forbiddenDirs) {
+    if ([string]::IsNullOrEmpty($f)) { continue }
+    $fNorm = ($f -replace '[\\/]+$', '')
+    if ($targetNorm -eq $fNorm) {
+        throw "Dossier cible refuse : $TargetDir (choisissez un sous-dossier, par exemple $TargetDir\TerminalRetro)."
+    }
+}
 if ([string]::IsNullOrEmpty($SettingsPath)) { $SettingsPath = Get-DefaultSettingsPath }
 if ([string]::IsNullOrEmpty($ProfilePath)) { $ProfilePath = $PROFILE }
 
@@ -142,12 +169,22 @@ function Set-RetroProfileBlock {
         $hasMarkers = [regex]::IsMatch($info.Text, $pattern)
         if ($hasMarkers) {
             # Un seul bloc attendu ; remplace tous les doublons eventuels.
+            $oldBlock = [regex]::Match($info.Text, $pattern).Value
             $newText = [regex]::Replace($info.Text, $pattern, [System.Text.RegularExpressions.MatchEvaluator] { param($m) $Block })
+            if ($oldBlock -cne $Block) {
+                # Le contenu du bloc change (mise a jour de version) :
+                # on conserve une sauvegarde du profil tel qu il etait.
+                $stampU = Get-Date -Format 'yyyyMMdd-HHmmss'
+                $backup = "$Path.retro-backup-$stampU-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
+                Copy-Item -LiteralPath $Path -Destination $backup
+            }
         }
         else {
-            # Premiere installation sur ce profil : sauvegarde.
+            # Premiere installation sur ce profil : sauvegarde (suffixe
+            # unique : deux backups a la meme seconde ne doivent jamais
+            # s ecraser).
             $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-            $backup = "$Path.retro-backup-$stamp"
+            $backup = "$Path.retro-backup-$stamp-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
             Copy-Item -LiteralPath $Path -Destination $backup
             $base = $info.Text.TrimEnd([char[]]"`r`n")
             if ([string]::IsNullOrWhiteSpace($base)) { $newText = $Block }
@@ -168,6 +205,10 @@ function Remove-RetroProfileBlock {
     $info = Read-TextFilePreservingEncoding -Path $Path
     $pattern = Get-ProfilePattern
     if (-not [regex]::IsMatch($info.Text, $pattern)) { return $false }
+    # Remplacement strict du bloc, sans nettoyage agressif des abords :
+    # consommer les lignes vides autour risquerait de concatener le
+    # contenu precedent et suivant. La fin de fichier est ramenee a une
+    # seule fin de ligne, comme apres l installation.
     $newText = [regex]::Replace($info.Text, $pattern, '')
     $newText = $newText.TrimEnd([char[]]"`r`n")
     if ($newText.Length -gt 0) { $newText += "`r`n" }
@@ -201,7 +242,7 @@ function Update-RetroSettings {
     $backup = Get-NewestSettingsBackup -Path $Path
     if ([string]::IsNullOrEmpty($backup)) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $backup = "$Path.retro-backup-$stamp"
+        $backup = "$Path.retro-backup-$stamp-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
         if ($PSCmdlet.ShouldProcess($backup, 'Sauvegarder settings.json')) {
             Copy-Item -LiteralPath $Path -Destination $backup
         }
@@ -280,17 +321,14 @@ function Remove-RetroSettings {
         if ($null -eq $defaults) { break }
         if ($p.Name -eq 'font') { continue }
         $current = Get-JsonProperty $defaults $p.Name
-        if ($null -eq $current -or $current -ne $p.Value) { continue }
+        if (-not (Test-JsonPropertyEqual $current $p.Value)) { continue }
         $baselineValue = $null
         $inBaseline = $false
         if ($null -ne $baseline) {
-            $bProfiles = Get-JsonProperty $baseline 'profiles'
-            if ($null -ne $bProfiles) {
-                $bDefaults = Get-JsonProperty $bProfiles 'defaults'
-                if ($null -ne $bDefaults -and (Test-JsonProperty $bDefaults $p.Name)) {
-                    $baselineValue = Get-JsonProperty $bDefaults $p.Name
-                    $inBaseline = $true
-                }
+            $bPath = "profiles/defaults/$($p.Name)"
+            if (Test-JsonPropertyPath $baseline $bPath) {
+                $baselineValue = Get-JsonPropertyPath $baseline $bPath
+                $inBaseline = $true
             }
         }
         if ($inBaseline) { Set-JsonProperty $defaults $p.Name $baselineValue }
@@ -300,21 +338,12 @@ function Remove-RetroSettings {
     # font.face
     if ($null -ne $defaults) {
         $font = Get-JsonProperty $defaults 'font'
-        if ($null -ne $font -and (Get-JsonProperty $font 'face') -eq 'PxPlus IBM VGA 9x16') {
+        if ($null -ne $font -and (Get-JsonProperty $font 'face') -eq $script:RetroFontFace) {
             $restoreFace = $null
             $restore = $false
-            if ($null -ne $baseline) {
-                $bProfiles = Get-JsonProperty $baseline 'profiles'
-                if ($null -ne $bProfiles) {
-                    $bDefaults = Get-JsonProperty $bProfiles 'defaults'
-                    if ($null -ne $bDefaults) {
-                        $bFont = Get-JsonProperty $bDefaults 'font'
-                        if ($null -ne $bFont -and $null -ne (Get-JsonProperty $bFont 'face')) {
-                            $restoreFace = Get-JsonProperty $bFont 'face'
-                            $restore = $true
-                        }
-                    }
-                }
+            if ($null -ne $baseline -and (Test-JsonPropertyPath $baseline 'profiles/defaults/font/face')) {
+                $restoreFace = Get-JsonPropertyPath $baseline 'profiles/defaults/font/face'
+                $restore = $true
             }
             if ($restore) { Set-JsonProperty $font 'face' $restoreFace }
             else {
@@ -344,6 +373,12 @@ function Remove-RetroSettings {
             # Retirer seulement si plus aucune profil ne l'utilise et si
             # la sauvegarde ne la contenait pas.
             $stillUsed = $false
+            if ($null -ne $defaults -and (Get-JsonProperty $defaults 'colorScheme') -eq $script:RetroSchemeName) {
+                # Le schema est encore la valeur par defaut : la boucle
+                # defaults precedente l a deja restaure dans le cas
+                # normal ; ce controle rend l ordre des etapes inoffensif.
+                $stillUsed = $true
+            }
             if ($null -ne $profiles) {
                 $list = Get-JsonProperty $profiles 'list'
                 if ($null -ne $list) {
@@ -366,7 +401,15 @@ function Remove-RetroSettings {
                 foreach ($s in $schemes) {
                     if ((Get-JsonProperty $s 'name') -ne $script:RetroSchemeName) { [void]$filtered.Add($s) }
                 }
-                Set-JsonProperty $settings 'schemes' $filtered
+                $hadSchemesBefore = ($null -ne $baseline -and (Test-JsonProperty $baseline 'schemes'))
+                if ($filtered.Count -eq 0 -and -not $hadSchemesBefore) {
+                    # Le baseline n'avait pas de tableau schemes : on
+                    # retire la cle entiere (memes regles que actions).
+                    $settings.PSObject.Properties.Remove('schemes')
+                }
+                else {
+                    Set-JsonProperty $settings 'schemes' $filtered
+                }
                 $changed = $true
             }
         }
@@ -379,13 +422,8 @@ function Remove-RetroSettings {
         $filtered = New-Object System.Collections.ArrayList
         $removed = $false
         foreach ($a in $list) {
-            $isOurs = $false
-            $id = Get-JsonProperty $a 'id'
-            if ($id -eq 'Terminal.ToggleShaderEffects') { $isOurs = $true }
-            $cmd = Get-JsonProperty $a 'command'
-            if ($cmd -is [string] -and $cmd -eq 'toggleShaderEffects') { $isOurs = $true }
-            if ($null -ne $cmd -and $cmd -isnot [string] -and (Get-JsonProperty $cmd 'action') -eq 'toggleShaderEffects') { $isOurs = $true }
-            if ($isOurs) { $removed = $true } else { [void]$filtered.Add($a) }
+            if (Test-RetroActionIsOurs $a) { $removed = $true }
+            else { [void]$filtered.Add($a) }
         }
         if ($removed) {
             if ($filtered.Count -eq 0) {
@@ -430,6 +468,8 @@ function Save-InstallState {
         [string]$ProfileBackup
     )
     $state = New-Object PSObject
+    Set-JsonProperty $state 'version' $script:RetroVersion
+    Set-JsonProperty $state 'schemaVersion' 1
     Set-JsonProperty $state 'installedAt' ((Get-Date).ToUniversalTime().ToString('o'))
     Set-JsonProperty $state 'targetDir' $TargetDir
     Set-JsonProperty $state 'profilePath' $ProfilePath
@@ -447,7 +487,10 @@ function Read-InstallState {
         $info = Read-TextFilePreservingEncoding -Path $stateFile
         return (ConvertFrom-Jsonc -Text $info.Text)
     }
-    catch { return $null }
+    catch {
+        Write-Warning "retro-install.state.json illisible : $($_.Exception.Message)"
+        return $null
+    }
 }
 
 # --- Installation ---------------------------------------------------------
@@ -456,7 +499,9 @@ function Invoke-Install {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param()
     # Fichiers sources obligatoires.
-    foreach ($name in ($script:RetroInstalledFiles + @('profile_snippet.ps1'))) {
+    # Seuls les fichiers reels de l installation sont obligatoires
+    # (profile_snippet.ps1 est un exemple documentaire, jamais copie).
+    foreach ($name in $script:RetroInstalledFiles) {
         $src = Join-Path $PSScriptRoot $name
         if (-not (Test-Path -LiteralPath $src)) {
             throw "Fichier source manquant : $name (dossier $PSScriptRoot)."
