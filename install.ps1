@@ -171,9 +171,11 @@ function Set-RetroProfileBlock {
             # Un seul bloc attendu ; remplace tous les doublons eventuels.
             $oldBlock = [regex]::Match($info.Text, $pattern).Value
             $newText = [regex]::Replace($info.Text, $pattern, [System.Text.RegularExpressions.MatchEvaluator] { param($m) $Block })
-            if ($oldBlock -cne $Block) {
+            if ($oldBlock.TrimEnd([char[]]"`r`n") -cne $Block.TrimEnd([char[]]"`r`n")) {
                 # Le contenu du bloc change (mise a jour de version) :
                 # on conserve une sauvegarde du profil tel qu il etait.
+                # (La regex s arrete sur le marqueur de fin, sans le CRLF
+                # final du bloc : on normalise avant de comparer.)
                 $stampU = Get-Date -Format 'yyyyMMdd-HHmmss'
                 $backup = "$Path.retro-backup-$stampU-$([guid]::NewGuid().ToString('N').Substring(0, 6))"
                 Copy-Item -LiteralPath $Path -Destination $backup
