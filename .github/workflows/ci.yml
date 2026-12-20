@@ -27,7 +27,7 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
             $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
             Write-Host "::error title=Echec tests PS 5.1 (code $code)::$clean"
             exit $code
           }
@@ -50,7 +50,7 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
             $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
             Write-Host "::error title=Echec tests pwsh Windows (code $code)::$clean"
             exit $code
           }
@@ -73,7 +73,7 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
             $ansi = [char]27
-            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
             Write-Host "::error title=Echec tests pwsh Linux (code $code)::$clean"
             exit $code
           }
