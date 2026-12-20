@@ -18,7 +18,10 @@
 if ($null -eq $global:RetroBootClearAfter) { $global:RetroBootClearAfter = $true }
 
 function global:Show-RetroBoot {
-    Clear-Host
+    # Clear-Host peut echouer sur une console sans handle valide
+    # ( redirection en CI, certaines sessions sans console ) :
+    # on continue plutot que de faire echouer la sequence.
+    try { Clear-Host -ErrorAction Stop } catch { }
     Write-Host "IBM Personal Computer"
     Write-Host "BIOS Version 1.00  01/01/84"
     Write-Host ""
@@ -35,5 +38,5 @@ function global:Show-RetroBoot {
     Write-Host ""
     Start-Sleep -Milliseconds 200
 
-    if ($global:RetroBootClearAfter) { Clear-Host }
+    if ($global:RetroBootClearAfter) { try { Clear-Host -ErrorAction Stop } catch { } }
 }

@@ -156,6 +156,7 @@ Assert-True ($sample.echappe -eq ('guillemet " et antislash ' + [char]92)) 'JSON
 $installer = Join-Path $root 'install.ps1'
 $itestRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('retro-install-' + [guid]::NewGuid())
 try {
+    New-Item -ItemType Directory -Path $itestRoot -Force | Out-Null
     $iDir = Join-Path $itestRoot 'WindowsPowerShell'
     $iSettings = Join-Path $itestRoot 'settings.json'
     $iProfile = Join-Path $itestRoot 'profile.ps1'
