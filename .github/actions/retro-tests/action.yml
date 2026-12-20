@@ -22,9 +22,22 @@ runs:
         $out | ForEach-Object { Write-Host $_ }
         if ($code -ne 0) {
           $ansi = [char]27
-          $head = ($out | Select-Object -First 10) -join ' | '
-          $tail = ($out | Select-Object -Last 60) -join ' | '
-          $clean = ($head + ' [...] ' + $tail) -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
+          # Bloc d echec EN TETE : GitHub tronque les annotations vers
+          # 4000 caracteres, et l exception peut etre intercalee n importe
+          # ou dans les flux stdout/stderr du processus enfant.
+          $failIdx = -1
+          for ($i = 0; $i -lt $out.Count; $i++) {
+            if ($out[$i] -like '*Exception*') { $failIdx = $i }
+          }
+          $failBlock = ''
+          if ($failIdx -ge 0) {
+            $failEnd = [Math]::Min($failIdx + 8, $out.Count - 1)
+            $failBlock = ($out[$failIdx..$failEnd]) -join ' | '
+          }
+          $head = ($out | Select-Object -First 6) -join ' | '
+          $tail = ($out | Select-Object -Last 25) -join ' | '
+          $clean = ($failBlock + ' ||| ' + $head + ' [...] ' + $tail) -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
+          if ($clean.Length -gt 3800) { $clean = $clean.Substring(0, 3800) }
           Write-Host "::error title=Echec tests ${{ inputs.title }} (code $code)::$clean"
           exit $code
         }
