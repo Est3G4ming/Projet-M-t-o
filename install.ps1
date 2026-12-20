@@ -522,7 +522,7 @@ function Invoke-Install {
         if ($PSCmdlet.ShouldProcess($dst, "Copier $name")) {
             # Cas ou l'installateur est lance depuis le dossier
             # d'installation (fichiers deplaces a la main) : source et
-            # destination sont le meme fichier — Copy-Item dedans-meme
+            # destination sont le meme fichier : Copy-Item dedans-meme
             # leverait une erreur, on saute la copie.
             $srcFull = [System.IO.Path]::GetFullPath($src)
             $dstFull = [System.IO.Path]::GetFullPath($dst)
