@@ -232,7 +232,9 @@ function Write-TextFileWithEncoding {
     try {
         [System.IO.File]::WriteAllBytes($tmp, $bytes)
         if ([System.IO.File]::Exists($Path)) {
-            [System.IO.File]::Replace($tmp, $Path, $null)
+            # [NullString] : PowerShell convertirait $null en "" sur un
+            # parametre string, et File.Replace rejeterait ce chemin vide.
+            [System.IO.File]::Replace($tmp, $Path, [NullString]::Value)
         }
         else {
             [System.IO.File]::Move($tmp, $Path)
