@@ -319,7 +319,13 @@ function Remove-RetroSettings {
             if ($restore) { Set-JsonProperty $font 'face' $restoreFace }
             else {
                 $font.PSObject.Properties.Remove('face')
-                if ($font.PSObject.Properties.Count -eq 0 -and $null -ne $defaults) {
+                # S il ne reste aucune propriete, on supprime le bloc font
+                # entier (parcours explicite : pas de dependance a .Count).
+                $hasOther = $false
+                foreach ($fp in $font.PSObject.Properties) {
+                    if ($fp.Name -ne 'face') { $hasOther = $true }
+                }
+                if (-not $hasOther -and $null -ne $defaults) {
                     $defaults.PSObject.Properties.Remove('font')
                 }
             }

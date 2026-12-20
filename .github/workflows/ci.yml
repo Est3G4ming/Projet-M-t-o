@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   test-windows-ps51:
@@ -21,38 +20,17 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Continue'
-          'RUNNING' | Out-File -FilePath ci-status.txt -Encoding utf8
           $out = @( & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test-retro.ps1 2>&1 |
               ForEach-Object { "$_" } )
           $code = $LASTEXITCODE
           if ($null -eq $code) { $code = 1 }
           $out | ForEach-Object { Write-Host $_ }
-          $out | Set-Content -FilePath ci-output.txt -Encoding UTF8
           if ($code -ne 0) {
-            $tail = ($out | Select-Object -Last 60) -join "`n"
-            Write-Host "::error title=Echec tests PS 5.1 (code $code)::$($tail -replace '\r?\n', ' | ')"
-            $report = "## Echec des tests - Windows PowerShell 5.1 (code $code)`n`nDernieres lignes de la suite :`n``````n$tail`n``````"
-            $report | Out-File -FilePath ci-failure-ps51.md -Encoding utf8
-            'FAILED' | Out-File -FilePath ci-status.txt -Encoding utf8
+            $ansi = [char]27
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            Write-Host "::error title=Echec tests PS 5.1 (code $code)::$clean"
             exit $code
           }
-          'PASSED' | Out-File -FilePath ci-status.txt -Encoding utf8
-
-      - name: Rapport d echec en commentaire de PR
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
-          if [ -f ci-failure-ps51.md ]; then
-            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
-            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-ps51.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
-          else
-            echo "Pas de fichier de rapport ; statut : $(cat ci-status.txt 2>/dev/null || echo inconnu)"
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (Windows PowerShell 5.1) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
-          fi
 
   test-windows-pwsh:
     name: Tests - PowerShell 7 (Windows)
@@ -65,37 +43,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          'RUNNING' | Out-File -FilePath ci-status.txt -Encoding utf8
           $out = @( & pwsh -NoProfile -File ./tests/test-retro.ps1 2>&1 |
               ForEach-Object { "$_" } )
           $code = $LASTEXITCODE
           if ($null -eq $code) { $code = 1 }
           $out | ForEach-Object { Write-Host $_ }
-          $out | Set-Content -FilePath ci-output.txt -Encoding UTF8
           if ($code -ne 0) {
-            $tail = ($out | Select-Object -Last 60) -join "`n"
-            Write-Host "::error title=Echec tests pwsh Windows (code $code)::$($tail -replace '\r?\n', ' | ')"
-            $report = "## Echec des tests - PowerShell 7 (Windows) (code $code)`n`nDernieres lignes de la suite :`n``````n$tail`n``````"
-            $report | Out-File -FilePath ci-failure-pwsh-win.md -Encoding utf8
-            'FAILED' | Out-File -FilePath ci-status.txt -Encoding utf8
+            $ansi = [char]27
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            Write-Host "::error title=Echec tests pwsh Windows (code $code)::$clean"
             exit $code
           }
-          'PASSED' | Out-File -FilePath ci-status.txt -Encoding utf8
-
-      - name: Rapport d echec en commentaire de PR
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
-          if [ -f ci-failure-pwsh-win.md ]; then
-            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
-            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-pwsh-win.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
-          else
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (pwsh Windows) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
-          fi
 
   test-linux-pwsh:
     name: Tests - PowerShell 7 (Linux)
@@ -108,37 +66,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          'RUNNING' | Out-File -FilePath ci-status.txt -Encoding utf8
           $out = @( & pwsh -NoProfile -File ./tests/test-retro.ps1 2>&1 |
               ForEach-Object { "$_" } )
           $code = $LASTEXITCODE
           if ($null -eq $code) { $code = 1 }
           $out | ForEach-Object { Write-Host $_ }
-          $out | Set-Content -FilePath ci-output.txt -Encoding UTF8
           if ($code -ne 0) {
-            $tail = ($out | Select-Object -Last 60) -join "`n"
-            Write-Host "::error title=Echec tests pwsh Linux (code $code)::$($tail -replace '\r?\n', ' | ')"
-            $report = "## Echec des tests - PowerShell 7 (Linux) (code $code)`n`nDernieres lignes de la suite :`n``````n$tail`n``````"
-            $report | Out-File -FilePath ci-failure-pwsh-linux.md -Encoding utf8
-            'FAILED' | Out-File -FilePath ci-status.txt -Encoding utf8
+            $ansi = [char]27
+            $clean = (($out | Select-Object -Last 60) -join ' | ') -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '"
+            Write-Host "::error title=Echec tests pwsh Linux (code $code)::$clean"
             exit $code
           }
-          'PASSED' | Out-File -FilePath ci-status.txt -Encoding utf8
-
-      - name: Rapport d echec en commentaire de PR
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
-          if [ -f ci-failure-pwsh-linux.md ]; then
-            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
-            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-pwsh-linux.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
-          else
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (pwsh Linux) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
-          fi
 
       - name: Hygiene du depot
         run: |

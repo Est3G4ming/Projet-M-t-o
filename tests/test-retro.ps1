@@ -199,6 +199,9 @@ try {
     Assert-True ($d.colorScheme -eq 'CRT Rouge MDA') 'Settings : colorScheme non applique'
     Assert-True ($d.'experimental.pixelShaderPath'.EndsWith('terminal_retro_80_90.hlsl')) 'Settings : chemin du shader non applique'
     Assert-True ($d.bellSound.EndsWith('bell_retro.wav')) 'Settings : chemin de la sonnerie non applique'
+    $fontAfterInstall = 'ABSENT'
+    if (Test-JsonProperty $d 'font') { $fontAfterInstall = ($d.font | ConvertTo-Json -Compress -Depth 5) }
+    Assert-True ((Test-JsonProperty $d 'font') -and ((Get-JsonProperty $d.font 'face') -eq 'PxPlus IBM VGA 9x16')) "Settings : police non appliquee (font=$fontAfterInstall)"
     Assert-True (@($settingsObj.schemes | Where-Object { $_.name -eq 'CRT Rouge MDA' }).Count -eq 1) 'Settings : schema non ajoute'
     Assert-True (@($settingsObj.schemes).Count -eq 1) 'Settings : schema en double'
     Assert-True (Test-RetroActionPresent $settingsObj.actions) 'Settings : raccourci non ajoute'
@@ -243,7 +246,9 @@ try {
     Assert-True ($d.colorScheme -eq 'Campbell') 'Desinstallation : colorScheme non restauree'
     Assert-True (-not (Test-JsonProperty $d 'experimental.pixelShaderPath')) 'Desinstallation : chemin du shader present'
     Assert-True (-not (Test-JsonProperty $d 'bellSound')) 'Desinstallation : chemin de la sonnerie present'
-    Assert-True (-not (Test-JsonProperty $d 'font')) 'Desinstallation : police presente'
+    $fontAfterUninstall = 'ABSENT'
+    if (Test-JsonProperty $d 'font') { $fontAfterUninstall = ($d.font | ConvertTo-Json -Compress -Depth 5) }
+    Assert-True (-not (Test-JsonProperty $d 'font')) "Desinstallation : police presente (font=$fontAfterUninstall ; defaults=$($d | ConvertTo-Json -Compress -Depth 10))"
     Assert-True (@($settingsObj.schemes).Count -eq 0) 'Desinstallation : schema present'
     Assert-True (-not (Test-JsonProperty $settingsObj 'actions')) 'Desinstallation : actions presente'
     Assert-True (-not (Test-JsonProperty $settingsObj 'keybindings')) 'Desinstallation : keybindings presente'
