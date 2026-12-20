@@ -50,7 +50,7 @@
             "colorScheme": "CRT Rouge MDA",
             "cursorShape": "vintage",
             "experimental.pixelShaderPath": "C:\\Users\\élève\\Documents\\WindowsPowerShell\\terminal_retro_80_90.hlsl",
-	    "experimental.retroTerminalEffect": false 
+	    "experimental.retroTerminalEffect": false,
             "font": {
                 "face": "PxPlus IBM VGA 9x16"
             },

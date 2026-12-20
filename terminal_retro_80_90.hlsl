@@ -28,11 +28,12 @@
 
 #define PIXELISE    1       // 1 = pixelisation VGA 720x400, 0 = off
 #define COURBURE    0.03
-#define SCANLINE    0.32
-#define APERTURE    0.12    // grille d'ouverture verticale (0 = off)
-#define LUEUR       0.30
-#define GLARE       0.035   // reflet de verre diagonal (0 = off)
-#define VIGNETTE    0.15
+#define SCANLINE    0.65
+#define APERTURE    0.16    // grille d'ouverture verticale (0 = off)
+#define LUEUR       0.55
+#define GLARE       0.018   // reflet de verre diagonal (0 = off)
+#define VIGNETTE    0.24
+#define PHOSPHORE   0.065   // fond rouge tres sombre pour rendre les lignes visibles
 #define FLICKER     0.015   // amplitude fluctuation luminosite (0 = off)
 #define ROLL        0.03    // barre de rouleau vertical (0 = off)
 #define ROLL_SPEED  0.02    // cycles/seconde (~50 s par traversee)
@@ -89,7 +90,9 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     float3 cD = shaderTexture.Sample(samplerState, sampleUv + float2(0.0,  texel.y)).rgb;
     float3 voisins = (cL + cR + cU + cD) * 0.25;
     float3 halo = max(voisins - base, 0.0) * LUEUR;
-    float3 col = base + halo;
+    // Une faible lueur de fond revele le balayage meme sur un ecran vide.
+    // Elle reste assez sombre pour conserver le contraste du texte.
+    float3 col = base + halo + PHOSPHORE * float3(1.0, 0.08, 0.06);
 
     // --- Persistance / flou vertical (2 et 4 texels VGA) ---
     if (PERSIST > 0.0)

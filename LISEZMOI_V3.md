@@ -29,7 +29,27 @@ Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de 
 
 Ne contournez pas la stratégie d'exécution PowerShell sans l'avoir examinée : si les scripts sont bloqués, vérifiez le message d'erreur et la stratégie de votre machine ou contactez son administrateur.
 
+### Si seul le texte rouge apparaît
+
+L'invite PowerShell et l'effet CRT sont deux choses distinctes : les fichiers `.ps1` configurent l'invite, tandis que Windows Terminal charge le shader `.hlsl`. Pour obtenir l'effet visuel :
+
+1. Copiez la **nouvelle version** de `terminal_retro_80_90.hlsl` au chemin indiqué par `experimental.pixelShaderPath` dans les paramètres de Windows Terminal. Dans le fichier fourni, c'est `C:\Users\élève\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl` ; adaptez ce chemin à votre installation. Copiez aussi `bell_retro.wav` si vous utilisez le chemin `bellSound` fourni.
+2. Le `settings.json` fourni a été corrigé : une virgule manquait avant `font`. Si vous préférez conserver vos paramètres actuels, sauvegardez-les et reportez-y seulement le chemin du shader et les réglages souhaités, au lieu de tout remplacer.
+3. Fermez et rouvrez Windows Terminal. Avec les raccourcis du fichier fourni, `Maj+F10` active ou désactive les shaders : comparez les deux états. Le balayage, le halo et la vignette doivent être visibles dans la zone du terminal ; le shader ne transforme ni les onglets ni les bordures de la fenêtre en boîtier physique.
+4. Si aucun changement n'apparaît, vérifiez le chemin et les éventuels messages d'erreur de Windows Terminal, puis essayez une version récente de Terminal et des pilotes graphiques compatibles. Le rendu et la visibilité des lignes dépendent aussi de la résolution, de la taille de la fenêtre et du matériel.
+
+Les valeurs `SCANLINE`, `LUEUR`, `VIGNETTE` et `PHOSPHORE` au début du shader permettent d'ajuster l'intensité. Une fenêtre vide reste volontairement sombre pour conserver la lisibilité.
+
 ## Contrôles
+
+Une suite de tests autonome est fournie dans `tests/test-retro.ps1`. Depuis la racine du projet, lancez-la dans une session de test :
+
+```powershell
+powershell -NoProfile -File .\tests\test-retro.ps1  # Windows PowerShell 5.1
+pwsh -NoProfile -File .\tests\test-retro.ps1        # PowerShell 7
+```
+
+Elle vérifie la syntaxe des scripts, l'invite, l'enveloppe de sonnerie, le rechargement des profils, les réglages PSReadLine et la séquence de boot. Elle modifie temporairement l'invite et les réglages PSReadLine de sa session, efface l'écran et simule la sonnerie : elle ne peut pas vérifier que le matériel émet réellement un son.
 
 Dans un nouvel onglet **PowerShell** de Windows Terminal :
 
