@@ -1,0 +1,46 @@
+name: 'Suite de tests Terminal Retro'
+description: 'Execute tests/test-retro.ps1 dans un processus enfant et publie une annotation GitHub en cas d echec'
+inputs:
+  shell:
+    description: 'Interpreteur a utiliser : powershell ou pwsh'
+    required: true
+  title:
+    description: "Titre de l'annotation en cas d echec"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Suite de tests
+      shell: ${{ inputs.shell }}
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $child = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'powershell.exe' } else { 'pwsh' }
+        $out = @( & $child -NoProfile -ExecutionPolicy Bypass -File ./tests/test-retro.ps1 2>&1 |
+            ForEach-Object { "$_" } )
+        $code = $LASTEXITCODE
+        if ($null -eq $code) { $code = 1 }
+        $out | ForEach-Object { Write-Host $_ }
+        if ($code -ne 0) {
+          $ansi = [char]27
+          # Bloc d echec EN TETE : GitHub tronque les annotations vers
+          # 4000 caracteres, et l exception peut etre intercalee n importe
+          # ou dans les flux stdout/stderr du processus enfant.
+          $failIdx = -1
+          for ($i = 0; $i -lt $out.Count; $i++) {
+            # En-tetes d erreur PowerShell : 'Exception: file:5' comme
+            # 'Invoke-Uninstall: file:643' (binding) — les deux portent
+            # fichier.ps1:<ligne>.
+            if ($out[$i] -match '\.ps1:\d+') { $failIdx = $i }
+          }
+          $failBlock = ''
+          if ($failIdx -ge 0) {
+            $failEnd = [Math]::Min($failIdx + 8, $out.Count - 1)
+            $failBlock = ($out[$failIdx..$failEnd]) -join ' | '
+          }
+          $head = ($out | Select-Object -First 6) -join ' | '
+          $tail = ($out | Select-Object -Last 25) -join ' | '
+          $clean = ($failBlock + ' ||| ' + $head + ' [...] ' + $tail) -replace "$ansi\[[0-9;]*m", '' -replace '[\x00-\x08\x0b-\x1f\x7f]', '' -replace "`n", ' | '
+          if ($clean.Length -gt 3800) { $clean = $clean.Substring(0, 3800) }
+          Write-Host "::error title=Echec tests ${{ inputs.title }} (code $code)::$clean"
+          exit $code
+        }

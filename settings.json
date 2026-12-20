@@ -13,6 +13,10 @@
                 "splitMode": "duplicate"
             },
             "id": "User.splitPane.A6751878"
+        },
+        {
+            "command": "toggleShaderEffects",
+            "keys": "shift+f10"
         }
     ],
     "centerOnLaunch": true,
@@ -46,11 +50,11 @@
         "defaults": {
             "antialiasingMode": "aliased",
             "bellStyle": "audible",
-	    "bellSound": "C:\\Users\\élève\\Documents\\WindowsPowerShell\\bell_retro.wav",
+            "bellSound": "%USERPROFILE%\\Documents\\WindowsPowerShell\\bell_retro.wav",
             "colorScheme": "CRT Rouge MDA",
             "cursorShape": "vintage",
-            "experimental.pixelShaderPath": "C:\\Users\\élève\\Documents\\WindowsPowerShell\\terminal_retro_80_90.hlsl",
-	    "experimental.retroTerminalEffect": false,
+            "experimental.pixelShaderPath": "%USERPROFILE%\\Documents\\WindowsPowerShell\\terminal_retro_80_90.hlsl",
+            "experimental.retroTerminalEffect": false,
             "font": {
                 "face": "PxPlus IBM VGA 9x16"
             },

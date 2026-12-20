@@ -10,6 +10,6 @@ function global:prompt {
     } catch { }
     $tag = if ($isAdmin) { '[ADMIN]' } else { '[USER]' }
     $path = $PWD.Path
-    $global:LASTEXITCODE = $savedExit
+    if ($null -ne $savedExit) { $global:LASTEXITCODE = $savedExit }
     return "$tag $path> "
 }

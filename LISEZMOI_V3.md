@@ -1,6 +1,6 @@
-# Terminal rétro — V3 PowerShell et sonnerie
+# Terminal rétro — V3.1 PowerShell et sonnerie
 
-Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de DOS, un PSReadLine épuré et une sonnerie BEL. **Cela reste PowerShell, pas MS-DOS.** Le faux démarrage est facultatif et désactivé par défaut.
+Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de DOS, un PSReadLine épuré et une sonnerie BEL. **Cela reste PowerShell, pas MS-DOS.** Le faux démarrage est facultatif et désactivé par défaut. La V3.1 ajoute un installateur automatisé (`install.ps1`), une suite de tests étendue et une intégration continue (voir [README.md](README.md)).
 
 ## Contenu
 
@@ -13,6 +13,18 @@ Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de 
 
 ## Installation
 
+### Option A — installateur automatique (recommandé)
+
+Depuis la racine du projet (ou le dossier extrait de `Terminal-Retro-V3.1.zip`) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+L'installateur copie les scripts, le shader et la sonnerie dans `<Documents>\WindowsPowerShell`, ajoute un bloc de chargement à votre profil PowerShell (avec sauvegarde horodatee du profil) et fusionne les réglages rétro dans `settings.json` de Windows Terminal (avec sauvegarde de premier plan). Il supporte les `settings.json` contenant des commentaires. Simulez l'installation sans rien modifier avec `-WhatIf` ; désinstallez avec `-Uninstall` (voir aussi `-RestoreSettings`, `-NoProfile`, `-TargetDir`, `-SettingsPath`, `-ProfilePath`).
+
+### Option B — installation manuelle
+
 1. **Sauvegardez** votre profil PowerShell et, si vous souhaitez les modifier, les réglages de Terminal. Dans le PowerShell concerné, affichez le chemin exact de votre profil :
    ```powershell
    $PROFILE
@@ -23,9 +35,9 @@ Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de 
        New-Item -ItemType File -Path $PROFILE -Force
    }
    ```
-2. Copiez les quatre scripts `invite_retro.ps1`, `psreadline_retro.ps1`, `retro_sound.ps1` et `boot_retro.ps1` dans `C:\Users\élève\Documents\WindowsPowerShell`. Le bloc fourni charge ce dossier via `$env:USERPROFILE`. Le fichier `$PROFILE` lui-même peut se trouver ailleurs : vérifiez son chemin avec `$PROFILE`.
+2. Copiez les quatre scripts `invite_retro.ps1`, `psreadline_retro.ps1`, `retro_sound.ps1` et `boot_retro.ps1` dans `<Documents>\WindowsPowerShell` (par défaut `%USERPROFILE%\Documents\WindowsPowerShell`). Le bloc fourni charge ce dossier via `$env:USERPROFILE`. Le fichier `$PROFILE` lui-même peut se trouver ailleurs : vérifiez son chemin avec `$PROFILE`.
 3. Ouvrez le profil avec `notepad $PROFILE`. **Remplacez l'ancien bloc rétro V1** par tout le contenu de `profile_snippet.ps1`. Ne supprimez pas vos autres réglages. Fermez puis rouvrez l'onglet PowerShell ; une nouvelle session évite de conserver des raccourcis de l'ancienne version.
-4. Si vous n'avez pas encore installé la V2 : dans Windows Terminal, ouvrez les paramètres JSON et utilisez la copie V3 de `settings.json` après sauvegarde. Copiez le shader au chemin indiqué par `experimental.pixelShaderPath` ou adaptez ce chemin. Le fichier contient maintenant `C:\Users\élève\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl`, adapté au dossier indiqué. Installez aussi la police `PxPlus IBM VGA 9x16` si nécessaire.
+4. Si vous n'avez pas encore installé la V2 : dans Windows Terminal, ouvrez les paramètres JSON et utilisez la copie V3.1 de `settings.json` après sauvegarde. Copiez le shader au chemin indiqué par `experimental.pixelShaderPath` ou adaptez ce chemin. Le fichier fourni référence `%USERPROFILE%\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl` ; si votre version de Windows Terminal ne développe pas les variables d'environnement, remplacez `%USERPROFILE%` par le chemin absolu réel. Copiez aussi `bell_retro.wav` (même règle pour `bellSound`). Installez aussi la police `PxPlus IBM VGA 9x16` si nécessaire.
 
 Ne contournez pas la stratégie d'exécution PowerShell sans l'avoir examinée : si les scripts sont bloqués, vérifiez le message d'erreur et la stratégie de votre machine ou contactez son administrateur.
 
@@ -33,7 +45,7 @@ Ne contournez pas la stratégie d'exécution PowerShell sans l'avoir examinée :
 
 L'invite PowerShell et l'effet CRT sont deux choses distinctes : les fichiers `.ps1` configurent l'invite, tandis que Windows Terminal charge le shader `.hlsl`. Pour obtenir l'effet visuel :
 
-1. Copiez la **nouvelle version** de `terminal_retro_80_90.hlsl` au chemin indiqué par `experimental.pixelShaderPath` dans les paramètres de Windows Terminal. Dans le fichier fourni, c'est `C:\Users\élève\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl` ; adaptez ce chemin à votre installation. Copiez aussi `bell_retro.wav` si vous utilisez le chemin `bellSound` fourni.
+1. Copiez la **nouvelle version** de `terminal_retro_80_90.hlsl` au chemin indiqué par `experimental.pixelShaderPath` dans les paramètres de Windows Terminal. Dans le fichier fourni, c'est `%USERPROFILE%\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl` ; adaptez ce chemin à votre installation si besoin. Copiez aussi `bell_retro.wav` si vous utilisez le chemin `bellSound` fourni.
 2. Le `settings.json` fourni a été corrigé : une virgule manquait avant `font`. Si vous préférez conserver vos paramètres actuels, sauvegardez-les et reportez-y seulement le chemin du shader et les réglages souhaités, au lieu de tout remplacer.
 3. Fermez et rouvrez Windows Terminal. Avec les raccourcis du fichier fourni, `Maj+F10` active ou désactive les shaders : comparez les deux états. Le balayage, le halo et la vignette doivent être visibles dans la zone du terminal ; le shader ne transforme ni les onglets ni les bordures de la fenêtre en boîtier physique.
 4. Si aucun changement n'apparaît, vérifiez le chemin et les éventuels messages d'erreur de Windows Terminal, puis essayez une version récente de Terminal et des pilotes graphiques compatibles. Le rendu et la visibilité des lignes dépendent aussi de la résolution, de la taille de la fenêtre et du matériel.
@@ -49,7 +61,9 @@ powershell -NoProfile -File .\tests\test-retro.ps1  # Windows PowerShell 5.1
 pwsh -NoProfile -File .\tests\test-retro.ps1        # PowerShell 7
 ```
 
-Elle vérifie la syntaxe des scripts, l'invite, l'enveloppe de sonnerie, le rechargement des profils, les réglages PSReadLine et la séquence de boot. Elle modifie temporairement l'invite et les réglages PSReadLine de sa session, efface l'écran et simule la sonnerie : elle ne peut pas vérifier que le matériel émet réellement un son.
+Elle vérifie la syntaxe de tous les scripts, l'invite, l'enveloppe de sonnerie, le rechargement des profils, les réglages PSReadLine, la séquence de boot, `settings.json`, la structure du shader HLSL, le parseur JSONC et l'aller-retour complet de l'installateur (installation, re-installation, désinstallation, `-WhatIf`). Elle modifie temporairement l'invite et les réglages PSReadLine de sa session, efface l'écran et simule la sonnerie : elle ne peut pas vérifier que le matériel émet réellement un son.
+
+Chaque push déclenche aussi cette suite en intégration continue sur Windows PowerShell 5.1, PowerShell 7 (Windows) et PowerShell 7 (Linux) : consultez l'onglet **Actions** du dépôt.
 
 Dans un nouvel onglet **PowerShell** de Windows Terminal :
 
@@ -77,6 +91,17 @@ La sonnerie **PSReadLine** (`BellStyle Audible`) est un réglage propre à PSRea
 - Pour voir la séquence fictive : `Show-RetroBoot`. Elle efface l'écran avant et après ; pour conserver le texte après la séquence, définissez `$global:RetroBootClearAfter = $false` avant de la lancer. Elle ne modifie ni le BIOS ni le démarrage de Windows.
 - Pour l'afficher automatiquement à chaque nouvel onglet PowerShell, décommentez la dernière ligne du bloc ajouté au profil. L'ouverture de chaque onglet sera retardée et son écran effacé.
 - Pour revenir à votre configuration précédente : retirez le bloc V3 du profil, restaurez votre sauvegarde si nécessaire, puis ouvrez un nouvel onglet. `Disable-RetroErrorBell` ne restaure que l'invite entourée, pas les options PSReadLine.
+
+## Déinstallation
+
+Avec l'installateur (méthode recommandée) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall               # retire le bloc du profil, les fichiers, et les réglages encore à notre empreinte
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -RestoreSettings  # en plus : restaure settings.json depuis la sauvegarde d'origine
+```
+
+Sans l'installateur : retirez le bloc V3 entre les marqueurs (ou de `profile_snippet.ps1`) de votre `$PROFILE`, supprimez les fichiers copiés, et restaurez votre sauvegarde de `settings.json` si vous en avez une. Les sauvegardes créées portent le suffixe `.retro-backup-<date>`.
 
 ## Limites et compatibilité
 

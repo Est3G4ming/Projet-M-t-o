@@ -16,24 +16,30 @@
 #   $global:RetroBootClearAfter = $false  (laisse le texte du boot visible)
 
 if ($null -eq $global:RetroBootClearAfter) { $global:RetroBootClearAfter = $true }
+# Facteur de vitesse des pauses : 1.0 = realite, 0 = instantane
+# (utilise par la suite de tests pour ne pas ralentir la CI).
+if ($null -eq $global:RetroBootDelayScale) { $global:RetroBootDelayScale = 1.0 }
 
 function global:Show-RetroBoot {
-    Clear-Host
+    # Clear-Host peut echouer sur une console sans handle valide
+    # ( redirection en CI, certaines sessions sans console ) :
+    # on continue plutot que de faire echouer la sequence.
+    try { Clear-Host -ErrorAction Stop } catch { }
     Write-Host "IBM Personal Computer"
     Write-Host "BIOS Version 1.00  01/01/84"
     Write-Host ""
     Write-Host -NoNewline "Memory Test: "
     foreach ($kb in @(0,64,128,192,256,320,384,448,512,576,640)) {
         Write-Host -NoNewline "$kb"
-        Start-Sleep -Milliseconds 60
+        Start-Sleep -Milliseconds ([int](60 * $global:RetroBootDelayScale))
         if ($kb -ne 640) { Write-Host -NoNewline " " }
     }
     Write-Host " OK"
     Write-Host ""
     Write-Host "Starting MS-DOS..."
-    Start-Sleep -Milliseconds 400
+    Start-Sleep -Milliseconds ([int](400 * $global:RetroBootDelayScale))
     Write-Host ""
-    Start-Sleep -Milliseconds 200
+    Start-Sleep -Milliseconds ([int](200 * $global:RetroBootDelayScale))
 
-    if ($global:RetroBootClearAfter) { Clear-Host }
+    if ($global:RetroBootClearAfter) { try { Clear-Host -ErrorAction Stop } catch { } }
 }

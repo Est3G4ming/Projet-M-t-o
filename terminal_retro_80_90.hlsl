@@ -20,11 +20,19 @@
 //
 // Conserve de la V1 corrigee :
 //   - Scanlines fixes (SCAN_DRIFT = 0), roll rare et faible,
-//     flicker faible avec frac(), courbure moderee, warm-up 1.2 s.
+//     flicker faible avec frac(), courbure moderee.
 //
 // Tous les effets sont reglables en haut. Mettre 0.0 pour desactiver.
 // PIXELISE : 1 = pixelisation 720x400 active, 0 = rendu lisse moderne.
 // Confort : gardez FLICKER <= 0.04.
+//
+// Note Windows Terminal : la variable Time du shader boucle toutes
+// les 1000 secondes (voir BackendD3D.cpp de microsoft/terminal).
+// Tout effet qui depend du temps ABSOLU (WARMUP) rejoue donc a chaque
+// boucle : WARMUP est desactive par defaut pour cette raison. Les effets
+// periodiques (FLICKER, ROLL) utilisent frac() et sont insensibles.
+// Si tous les effets temporels sont a 0, Windows Terminal detecte que
+// Time n'est plus utilise et arrete le redessin continu (economie GPU).
 
 #define PIXELISE    1       // 1 = pixelisation VGA 720x400, 0 = off
 #define COURBURE    0.03
@@ -38,8 +46,10 @@
 #define ROLL        0.03    // barre de rouleau vertical (0 = off)
 #define ROLL_SPEED  0.02    // cycles/seconde (~50 s par traversee)
 #define SCAN_DRIFT  0.0     // derive scanlines px/s (0 = fixes, authentique)
-#define WARMUP      0.5     // flash d'allumage au demarrage (0 = off)
+#define WARMUP      0.0     // flash d'allumage : 0 = off (rejoue tous les 1000 s a cause de la boucle Time de WT ; mettre 0.5 pour l'activer quand meme)
 #define PERSIST     0.08    // trainee phosphore verticale (0 = off)
+#define TAUI        6.2831853   // 2*pi, evite la repetition des decimales
+#define LUMA        float3(0.299, 0.587, 0.114)  // ponderation de luminance
 
 Texture2D shaderTexture;
 SamplerState samplerState;
@@ -102,11 +112,11 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
         float3 v3 = shaderTexture.Sample(samplerState, sampleUv + float2(0.0,  4.0 * texel.y)).rgb;
         float3 v4 = shaderTexture.Sample(samplerState, sampleUv + float2(0.0, -4.0 * texel.y)).rgb;
         float3 vbloom = (v1 + v2 + v3 + v4) * 0.25;
-        float vLum = dot(vbloom, float3(0.299, 0.587, 0.114));
+        float vLum = dot(vbloom, LUMA);
         col += vbloom * PERSIST * saturate(vLum);
     }
 
-    float lum = dot(base, float3(0.299, 0.587, 0.114));
+    float lum = dot(base, LUMA);
 
     // --- Scanlines ALIG NEES sur la grille VGA ---
     // Avec pixelisation : 1 cycle par ligne de pixel VGA (400 lignes).
@@ -115,13 +125,13 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     if (PIXELISE)
     {
         float scanCoord = uv.y * 400.0 + Time * SCAN_DRIFT * 0.01;
-        scanPhase = 0.5 + 0.5 * cos(scanCoord * 6.2831853);
+        scanPhase = 0.5 + 0.5 * cos(scanCoord * TAUI);
     }
     else
     {
         float period = max(Scale * 3.0, 2.0);
         float scanPos = uv.y * Resolution.y + Time * SCAN_DRIFT;
-        scanPhase = 0.5 + 0.5 * cos(scanPos * 6.2831853 / period);
+        scanPhase = 0.5 + 0.5 * cos(scanPos * TAUI / period);
     }
     col *= 1.0 - SCANLINE * scanPhase * (0.45 + 0.55 * saturate(lum));
 
@@ -130,7 +140,7 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     if (APERTURE > 0.0)
     {
         float grilleCoord = uv.x * Resolution.x;
-        float gPhase = 0.5 + 0.5 * cos(grilleCoord * 6.2831853 / 3.0);
+        float gPhase = 0.5 + 0.5 * cos(grilleCoord * TAUI / 3.0);
         col *= 1.0 - APERTURE * gPhase * (0.45 + 0.55 * saturate(lum));
     }
 
@@ -148,12 +158,14 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
     // --- Flicker faible (frac() pour la precision sur la duree) ---
     if (FLICKER > 0.0)
     {
-        float flick = 1.0 + FLICKER * (0.6 * sin(6.2831853 * frac(Time * 0.8))
-                                      + 0.4 * sin(6.2831853 * frac(Time * 2.1)));
+        float flick = 1.0 + FLICKER * (0.6 * sin(TAUI * frac(Time * 0.8))
+                                      + 0.4 * sin(TAUI * frac(Time * 2.1)));
         col *= flick;
     }
 
-    // --- Flash d'allumage (warm-up 1.2 s, au lancement de la fenetre) ---
+    // --- Flash d'allumage (warm-up 1.2 s) ---
+    // Desactive par defaut : Time boucle toutes les 1000 s dans
+    // Windows Terminal, le flash rejouerait periodiquement.
     if (WARMUP > 0.0)
     {
         float t = clamp(Time / 1.2, 0.0, 1.0);
