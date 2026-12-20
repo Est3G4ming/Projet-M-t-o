@@ -59,6 +59,7 @@ function ConvertFrom-Jsonc {
     #>
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyString()]
         [string]$Text
     )
     $sb = New-Object System.Text.StringBuilder
@@ -208,7 +209,9 @@ function Read-TextFilePreservingEncoding {
 function Write-TextFileWithEncoding {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$Text,
+        # Texte vide legitime : un profil qui ne contient que le bloc
+        # retro devient vide apres la desinstallation.
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text,
         [Parameter(Mandatory = $true)]$Encoding,
         [bool]$WriteBom = $false
     )

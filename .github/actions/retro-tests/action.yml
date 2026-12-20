@@ -27,7 +27,10 @@ runs:
           # ou dans les flux stdout/stderr du processus enfant.
           $failIdx = -1
           for ($i = 0; $i -lt $out.Count; $i++) {
-            if ($out[$i] -like '*Exception*') { $failIdx = $i }
+            # En-tetes d erreur PowerShell : 'Exception: file:5' comme
+            # 'Invoke-Uninstall: file:643' (binding) — les deux portent
+            # fichier.ps1:<ligne>.
+            if ($out[$i] -match '\.ps1:\d+') { $failIdx = $i }
           }
           $failBlock = ''
           if ($failIdx -ge 0) {

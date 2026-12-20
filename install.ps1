@@ -278,7 +278,8 @@ function Remove-RetroSettings {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$Backup,
+        # Chaine vide legitime : aucune sauvegarde disponible.
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Backup,
         [bool]$FullRestore
     )
     $result = New-Object PSObject -Property @{ Status = 'skipped'; Message = '' }
