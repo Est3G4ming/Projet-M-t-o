@@ -520,7 +520,15 @@ function Invoke-Install {
         $src = Join-Path $PSScriptRoot $name
         $dst = Join-Path $TargetDir $name
         if ($PSCmdlet.ShouldProcess($dst, "Copier $name")) {
-            Copy-Item -LiteralPath $src -Destination $dst -Force
+            # Cas ou l'installateur est lance depuis le dossier
+            # d'installation (fichiers deplaces a la main) : source et
+            # destination sont le meme fichier — Copy-Item dedans-meme
+            # leverait une erreur, on saute la copie.
+            $srcFull = [System.IO.Path]::GetFullPath($src)
+            $dstFull = [System.IO.Path]::GetFullPath($dst)
+            if ($srcFull -ne $dstFull) {
+                Copy-Item -LiteralPath $src -Destination $dst -Force
+            }
         }
     }
     Write-Host "[1/3] Fichiers copies dans $TargetDir" -ForegroundColor Green
