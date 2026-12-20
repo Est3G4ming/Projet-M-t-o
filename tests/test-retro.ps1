@@ -217,9 +217,12 @@ try {
     Assert-True (@($profileBackups | Where-Object { $_.Name -like 'profile.ps1.retro-backup-*' }).Count -eq 1) 'Reinstallation : profil sauvegarde une nouvelle fois'
 
     # 3. Execution reelle du profil installe (integration de bout en bout).
+    # Ordre important : le profil re-dot-source retro_sound.ps1, qui
+    # redefinit Invoke-RetroBell avec la vraie sonnerie. Le compteur doit
+    # donc etre installe APRES l execution du profil.
+    . $iProfile
     $global:BellCount = 0
     function global:Invoke-RetroBell { $global:BellCount++ }
-    . $iProfile
     Assert-True ((prompt) -match '^\[(USER|ADMIN)\] .+> $') 'Profil installe : invite incorrecte'
     Write-Error 'echec intentionnel' -ErrorAction Continue 2>$null
     [void](prompt)

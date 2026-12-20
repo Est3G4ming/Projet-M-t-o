@@ -46,7 +46,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
           if [ -f ci-failure-ps51.md ]; then
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-ps51.md || true
+            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
+            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-ps51.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
           else
             echo "Pas de fichier de rapport ; statut : $(cat ci-status.txt 2>/dev/null || echo inconnu)"
             gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (Windows PowerShell 5.1) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
@@ -88,7 +90,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
           if [ -f ci-failure-pwsh-win.md ]; then
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-pwsh-win.md || true
+            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
+            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-pwsh-win.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
           else
             gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (pwsh Windows) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
           fi
@@ -129,7 +133,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then exit 0; fi
           if [ -f ci-failure-pwsh-linux.md ]; then
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-pwsh-linux.md || true
+            # Les codes ANSI et caracteres de controle font echouer l API de commentaires.
+            sed -e 's/\x1b\[[0-9;]*m//g' ci-failure-pwsh-linux.md | tr -d '\000-\010\013\014\016-\037\177' > ci-comment.md
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-comment.md || true
           else
             gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Echec CI (pwsh Linux) sans rapport : l'etape est morte avant l'ecriture du fichier. Statut : $(cat ci-status.txt 2>/dev/null || echo inconnu). Fichiers presents : $(ls ci-*.txt 2>/dev/null || echo aucun)." || true
           fi
