@@ -1,0 +1,28 @@
+PACK RETRO POWERSHELL — CORRECTIONS
+
+INSTALLATION DES SCRIPTS
+1. Décompressez tous les fichiers .ps1 dans le dossier du profil affiché par PowerShell :
+      $PROFILE
+   Pour ouvrir le fichier de profil : notepad $PROFILE
+   S'il n'existe pas, créez son dossier avec : New-Item -ItemType Directory -Force (Split-Path $PROFILE)
+   puis créez le fichier.
+2. Copiez le contenu de profile_snippet.ps1 dans ce profil, enregistrez, puis ouvrez
+   une nouvelle session. Le profil recherche les scripts à côté du profil et, en
+   secours, dans Documents\PowerShell ou Documents\WindowsPowerShell.
+3. Pour tester : Show-RetroBoot lance l'écran de démarrage et Test-RetroSounds teste
+   la sonnerie BEL. Enable-RetroPSReadLine réapplique les réglages de saisie.
+
+Windows Terminal
+- settings.json est une configuration complète d'exemple ; ne remplacez pas votre
+  configuration existante sans sauvegarde. Fusionnez ses propriétés via Paramètres >
+  Ouvrir le fichier JSON.
+- Les chemins de son et de shader emploient %USERPROFILE%. Si Documents est redirigé,
+  adaptez-les au chemin réel.
+- Le shader HLSL requiert une version compatible de Windows Terminal. Si le shader
+  produit une erreur, retirez experimental.pixelShaderPath pour isoler le problème.
+
+NOTES DE VALIDATION
+Les scripts ont été revus et les erreurs repérées corrigées, mais ils n'ont pas pu
+être exécutés ici : cet environnement ne dispose ni de PowerShell ni de Windows
+Terminal. Le test final doit être fait sur votre machine. En cas d'erreur, transmettez
+le texte complet, ainsi que $PSVersionTable et la version de Windows Terminal.
