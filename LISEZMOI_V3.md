@@ -1,0 +1,67 @@
+# Terminal rétro — V3 PowerShell et sonnerie
+
+Cette étape conserve les fichiers visuels V2 et ajoute une invite inspirée de DOS, un PSReadLine épuré et une sonnerie BEL. **Cela reste PowerShell, pas MS-DOS.** Le faux démarrage est facultatif et désactivé par défaut.
+
+## Contenu
+
+- `psreadline_retro.ps1` : désactive les prédictions si l'option existe ; uniformise les couleurs de saisie ; garde l'historique et sa sauvegarde tels qu'ils étaient.
+- `invite_retro.ps1` : invite `[ADMIN] C:\chemin>` ou `[USER] C:\chemin>`, selon les droits effectifs.
+- `retro_sound.ps1` : sonnerie BEL et signalement des échecs à l'invite.
+- `boot_retro.ps1` : mise en scène fictive de démarrage, non activée automatiquement.
+- `profile_snippet.ps1` : bloc de chargement à mettre dans le profil PowerShell.
+- `settings.json` et `terminal_retro_80_90.hlsl` : copies de la V2 ; seul le chemin du shader dans `settings.json` a été adapté. Si la V2 fonctionne déjà, inutile de les réinstaller.
+
+## Installation
+
+1. **Sauvegardez** votre profil PowerShell et, si vous souhaitez les modifier, les réglages de Terminal. Dans le PowerShell concerné, affichez le chemin exact de votre profil :
+   ```powershell
+   $PROFILE
+   ```
+   S'il n'existe pas, créez-le sans écraser un fichier existant :
+   ```powershell
+   if (-not (Test-Path -LiteralPath $PROFILE)) {
+       New-Item -ItemType File -Path $PROFILE -Force
+   }
+   ```
+2. Copiez les quatre scripts `invite_retro.ps1`, `psreadline_retro.ps1`, `retro_sound.ps1` et `boot_retro.ps1` dans `C:\Users\élève\Documents\WindowsPowerShell`. Le bloc fourni charge ce dossier via `$env:USERPROFILE`. Le fichier `$PROFILE` lui-même peut se trouver ailleurs : vérifiez son chemin avec `$PROFILE`.
+3. Ouvrez le profil avec `notepad $PROFILE`. **Remplacez l'ancien bloc rétro V1** par tout le contenu de `profile_snippet.ps1`. Ne supprimez pas vos autres réglages. Fermez puis rouvrez l'onglet PowerShell ; une nouvelle session évite de conserver des raccourcis de l'ancienne version.
+4. Si vous n'avez pas encore installé la V2 : dans Windows Terminal, ouvrez les paramètres JSON et utilisez la copie V3 de `settings.json` après sauvegarde. Copiez le shader au chemin indiqué par `experimental.pixelShaderPath` ou adaptez ce chemin. Le fichier contient maintenant `C:\Users\élève\Documents\WindowsPowerShell\terminal_retro_80_90.hlsl`, adapté au dossier indiqué. Installez aussi la police `PxPlus IBM VGA 9x16` si nécessaire.
+
+Ne contournez pas la stratégie d'exécution PowerShell sans l'avoir examinée : si les scripts sont bloqués, vérifiez le message d'erreur et la stratégie de votre machine ou contactez son administrateur.
+
+## Contrôles
+
+Dans un nouvel onglet **PowerShell** de Windows Terminal :
+
+1. Vérifiez l'invite et testez le BEL :
+   ```powershell
+   Test-RetroSounds
+   ```
+   Le caractère 0x07 est transmis à Terminal, dont `bellStyle` est `audible` dans les paramètres fournis. Le volume, le son et les éventuelles restrictions dépendent de Windows, de Terminal et de la sortie audio. Ce n'est pas nécessairement le son d'un haut-parleur PC d'époque.
+2. Lancez une commande qui échoue :
+   ```powershell
+   Get-Item 'Z:\ce-dossier-n-existe-pas'
+   ```
+   Un BEL doit accompagner le retour à l'invite. Pour désactiver ce signal **sans désactiver les BEL émis par les programmes** : `Disable-RetroErrorBell`. Pour le réactiver : `Enable-RetroErrorBell`. L'erreur est détectée via `$?` ; elle ne couvre pas tous les cas d'échec et peut aussi signaler une annulation `Ctrl+C`.
+3. Examinez PSReadLine :
+   ```powershell
+   Get-PSReadLineOption | Select-Object EditMode, BellStyle, PredictionSource
+   ```
+   Si `PredictionSource` est disponible, il doit valoir `None`. Les versions anciennes de PSReadLine ne disposent pas de la prédiction ni de toutes les mêmes options. En cas de réglage refusé, le script affiche un avertissement.
+4. Rechargez le profil deux fois avec `. $PROFILE` puis retestez l'erreur : pas de double enveloppe ni de double sonnerie attendu. `Ctrl+C` doit toujours interrompre `Start-Sleep 30`.
+
+La sonnerie **PSReadLine** (`BellStyle Audible`) est un réglage propre à PSReadLine : sa méthode sonore dépend de sa version et de l'hôte ; elle n'est pas garantie comme étant le même BEL. La touche Entrée n'est plus détournée pour jouer un bip. L'historique n'est ni limité ni effacé par cette version.
+
+## Faux démarrage et retour arrière
+
+- Pour voir la séquence fictive : `Show-RetroBoot`. Elle efface l'écran avant et après ; pour conserver le texte après la séquence, définissez `$global:RetroBootClearAfter = $false` avant de la lancer. Elle ne modifie ni le BIOS ni le démarrage de Windows.
+- Pour l'afficher automatiquement à chaque nouvel onglet PowerShell, décommentez la dernière ligne du bloc ajouté au profil. L'ouverture de chaque onglet sera retardée et son écran effacé.
+- Pour revenir à votre configuration précédente : retirez le bloc V3 du profil, restaurez votre sauvegarde si nécessaire, puis ouvrez un nouvel onglet. `Disable-RetroErrorBell` ne restaure que l'invite entourée, pas les options PSReadLine.
+
+## Limites et compatibilité
+
+- `EditMode Windows` réinitialise les raccourcis personnalisés PSReadLine. Définissez vos raccourcis souhaités **après** ce bloc. Si un autre outil redéfinit `prompt` après ce bloc, le signal d'erreur ne l'entourera plus ; ne réactivez l'enveloppe qu'après avoir désactivé l'ancienne avec `Disable-RetroErrorBell`.
+- Les réglages PowerShell n'affectent pas `cmd.exe`. La palette V2 limite les couleurs du *scheme*, mais les applications qui émettent des couleurs directes et les effets du shader peuvent produire d'autres couleurs à l'écran. La grille simulée 720×400 ne garantit pas que chaque cellule de texte corresponde exactement à une cellule VGA après redimensionnement.
+- Les scripts ont été analysés syntaxiquement et testés partiellement sous PowerShell 7.5 sur Linux. Le fonctionnement réel sous Windows Terminal, Windows PowerShell 5.1, PSReadLine 1.x et le son sur votre matériel **restent à vérifier**.
+
+Références : [options PSReadLine](https://learn.microsoft.com/en-us/powershell/module/psreadline/set-psreadlineoption) ; [sonnerie Windows Terminal](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-advanced).

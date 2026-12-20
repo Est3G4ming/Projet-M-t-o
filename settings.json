@@ -1,0 +1,170 @@
+{
+    "$help": "https://aka.ms/terminal-documentation",
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "actions": [
+        {
+            "command": "find",
+            "id": "User.find"
+        },
+        {
+            "command": {
+                "action": "splitPane",
+                "split": "auto",
+                "splitMode": "duplicate"
+            },
+            "id": "User.splitPane.A6751878"
+        }
+    ],
+    "centerOnLaunch": true,
+    "copyFormatting": "none",
+    "copyOnSelect": false,
+    "defaultProfile": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+    "firstWindowPreference": "defaultProfile",
+    "initialCols": 80,
+    "initialRows": 25,
+    "keybindings": [
+        {
+            "id": "User.find",
+            "keys": "ctrl+shift+f"
+        },
+        {
+            "id": "User.splitPane.A6751878",
+            "keys": "alt+shift+d"
+        },
+        {
+            "id": "Terminal.ToggleShaderEffects",
+            "keys": "shift+f10"
+        }
+    ],
+    "launchMode": "default",
+    "newTabMenu": [
+        {
+            "type": "remainingProfiles"
+        }
+    ],
+    "profiles": {
+        "defaults": {
+            "antialiasingMode": "aliased",
+            "bellStyle": "audible",
+	    "bellSound": "C:\\Users\\élève\\Documents\\WindowsPowerShell\\bell_retro.wav",
+            "colorScheme": "CRT Rouge MDA",
+            "cursorShape": "vintage",
+            "experimental.pixelShaderPath": "C:\\Users\\élève\\Documents\\WindowsPowerShell\\terminal_retro_80_90.hlsl",
+	    "experimental.retroTerminalEffect": false 
+            "font": {
+                "face": "PxPlus IBM VGA 9x16"
+            },
+            "scrollbarState": "hidden",
+            "useAcrylic": false
+        },
+        "list": [
+            {
+                "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoLogo",
+                "font": {
+                    "face": "PxPlus IBM VGA 9x16",
+                    "size": 18
+                },
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "hidden": false,
+                "name": "Windows PowerShell",
+                "padding": "8, 8, 8, 8",
+                "tabColor": "#300A0C"
+            },
+            {
+                "commandline": "%SystemRoot%\\System32\\cmd.exe",
+                "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
+                "hidden": false,
+                "name": "Invite de commandes",
+                "padding": "8, 8, 8, 8"
+            },
+            {
+                "guid": "{b453ae62-4e3d-5e58-b989-0a998ec441b8}",
+                "hidden": true,
+                "name": "Azure Cloud Shell",
+                "source": "Windows.Terminal.Azure"
+            },
+            {
+                "guid": "{88d4ebc5-4f03-5a71-a13f-4983ba01f3a9}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{66f00c0d-e714-5518-8a83-686ef2dcce9c}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{6671f89c-7042-5184-89d9-c20744ba402b}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 2022 (2)",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{03d55a08-f2c4-5a6e-8fcc-4e60e0471576}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 2022 (2)",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{51855cb2-8cce-5362-8f54-464b92b32386}",
+                "hidden": true,
+                "name": "Ubuntu",
+                "source": "CanonicalGroupLimited.Ubuntu_79rhkp1fndgsc"
+            },
+            {
+                "guid": "{2c4de342-38b7-51cf-b940-2309a097f518}",
+                "hidden": true,
+                "name": "Ubuntu",
+                "source": "Windows.Terminal.Wsl"
+            },
+            {
+                "guid": "{75ea8082-7ebf-533e-bfc2-081497af1497}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 18",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{e8087081-9151-5603-8ce7-76cd74e1bf91}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 18",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{16208362-94fc-5b1f-a491-5b2624d5ab56}",
+                "hidden": true,
+                "name": "Visual Studio Debug Console",
+                "source": "VSDebugConsole"
+            }
+        ]
+    },
+    "schemes": [
+        {
+            "background": "#0D0202",
+            "black": "#0D0202",
+            "blue": "#AA0000",
+            "brightBlack": "#AA0000",
+            "brightBlue": "#FF5555",
+            "brightCyan": "#FF5555",
+            "brightGreen": "#FF5555",
+            "brightPurple": "#FF5555",
+            "brightRed": "#FF5555",
+            "brightWhite": "#FFAAAA",
+            "brightYellow": "#FF5555",
+            "cursorColor": "#FFAAAA",
+            "cyan": "#AA0000",
+            "foreground": "#FF5555",
+            "green": "#AA0000",
+            "name": "CRT Rouge MDA",
+            "purple": "#AA0000",
+            "red": "#AA0000",
+            "selectionBackground": "#AA0000",
+            "selectionForeground": "#0D0202",
+            "white": "#FF5555",
+            "yellow": "#AA0000"
+        }
+    ],
+    "theme": "legacyDark",
+    "themes": []
+}

@@ -1,0 +1,39 @@
+# boot_retro.ps1 - Faux demarrage BIOS / POST / DOS (OPTIONNEL)
+#
+# Affiche une sequence de demarrage IBM PC au lancement, puis
+# efface l'ecran pour laisser l'invite propre.
+# Duree totale : ~2 secondes. Texte uni (couleur MDA via le scheme).
+#
+# Utilisation :
+#   - Manuellement : tapez  Show-RetroBoot  dans PowerShell.
+#   - Automatique : decommentez la ligne "Show-RetroBoot" dans
+#     profile_snippet.ps1 (V3). Attention : chaque nouvel onglet
+#     Terminal lance un nouveau PowerShell, donc le boot rejouera
+#     a chaque onglet si vous l'activez dans le profil.
+#
+# Reglages :
+#   $global:RetroBootClearAfter = $true   (defaut : efface apres le boot)
+#   $global:RetroBootClearAfter = $false  (laisse le texte du boot visible)
+
+if ($null -eq $global:RetroBootClearAfter) { $global:RetroBootClearAfter = $true }
+
+function global:Show-RetroBoot {
+    Clear-Host
+    Write-Host "IBM Personal Computer"
+    Write-Host "BIOS Version 1.00  01/01/84"
+    Write-Host ""
+    Write-Host -NoNewline "Memory Test: "
+    foreach ($kb in @(0,64,128,192,256,320,384,448,512,576,640)) {
+        Write-Host -NoNewline "$kb"
+        Start-Sleep -Milliseconds 60
+        if ($kb -ne 640) { Write-Host -NoNewline " " }
+    }
+    Write-Host " OK"
+    Write-Host ""
+    Write-Host "Starting MS-DOS..."
+    Start-Sleep -Milliseconds 400
+    Write-Host ""
+    Start-Sleep -Milliseconds 200
+
+    if ($global:RetroBootClearAfter) { Clear-Host }
+}
