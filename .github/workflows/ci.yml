@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-windows-ps51:
+    name: Tests - Windows PowerShell 5.1
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Suite de tests (powershell.exe 5.1)
+        shell: powershell
+        run: .\tests\test-retro.ps1
+
+  test-windows-pwsh:
+    name: Tests - PowerShell 7 (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Suite de tests (pwsh)
+        shell: pwsh
+        run: ./tests/test-retro.ps1
+
+  test-linux-pwsh:
+    name: Tests - PowerShell 7 (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Suite de tests (pwsh)
+        shell: pwsh
+        run: ./tests/test-retro.ps1
+
+      - name: Hygiene du depot
+        run: |
+          set -euo pipefail
+          # settings.json doit rester un JSON valide.
+          python3 -m json.tool settings.json > /dev/null
+          # Le script meteo (avec cle API en clair) ne doit pas revenir.
+          if git ls-files | grep -E '(^|/)m.t.o\.py$'; then
+            echo '::error::météo.py est de retour dans le dépôt'
+            exit 1
+          fi
+          # Aucune clé API ne doit atterrir dans les fichiers suivis.
+          if git grep -nE "appid['\"]?\s*[:=]\s*['\"][0-9a-f]{32}['\"]"; then
+            echo '::error::clé API en clair détectée'
+            exit 1
+          fi
+          # Les fichiers hors sujet ne doivent pas revenir.
+          if git ls-files | grep -Ei '\.(ppsx|pptx)$|^Simulateur'; then
+            echo '::error::fichier hors sujet détecté'
+            exit 1
+          fi
+          # Les scripts PowerShell et le shader doivent rester en ASCII pur
+          # (compatibilité Windows PowerShell 5.1 sans BOM).
+          bad=$(git ls-files '*.ps1' '*.hlsl' | while read -r f; do
+            if LC_ALL=C grep -qP '[^\x00-\x7F]' "$f"; then echo "$f"; fi
+          done)
+          if [ -n "$bad" ]; then
+            echo "::error::caractères non-ASCII dans : $bad"
+            exit 1
+          fi
+          echo 'Hygiène du dépôt : OK'
