@@ -20,11 +20,19 @@
 //
 // Conserve de la V1 corrigee :
 //   - Scanlines fixes (SCAN_DRIFT = 0), roll rare et faible,
-//     flicker faible avec frac(), courbure moderee, warm-up 1.2 s.
+//     flicker faible avec frac(), courbure moderee.
 //
 // Tous les effets sont reglables en haut. Mettre 0.0 pour desactiver.
 // PIXELISE : 1 = pixelisation 720x400 active, 0 = rendu lisse moderne.
 // Confort : gardez FLICKER <= 0.04.
+//
+// Note Windows Terminal : la variable Time du shader boucle toutes
+// les 1000 secondes (voir BackendD3D.cpp de microsoft/terminal).
+// Tout effet qui depend du temps ABSOLU (WARMUP) rejoue donc a chaque
+// boucle : WARMUP est desactive par defaut pour cette raison. Les effets
+// periodiques (FLICKER, ROLL) utilisent frac() et sont insensibles.
+// Si tous les effets temporels sont a 0, Windows Terminal detecte que
+// Time n'est plus utilise et arrete le redessin continu (economie GPU).
 
 #define PIXELISE    1       // 1 = pixelisation VGA 720x400, 0 = off
 #define COURBURE    0.03
@@ -38,7 +46,7 @@
 #define ROLL        0.03    // barre de rouleau vertical (0 = off)
 #define ROLL_SPEED  0.02    // cycles/seconde (~50 s par traversee)
 #define SCAN_DRIFT  0.0     // derive scanlines px/s (0 = fixes, authentique)
-#define WARMUP      0.5     // flash d'allumage au demarrage (0 = off)
+#define WARMUP      0.0     // flash d'allumage : 0 = off (rejoue tous les 1000 s a cause de la boucle Time de WT ; mettre 0.5 pour l'activer quand meme)
 #define PERSIST     0.08    // trainee phosphore verticale (0 = off)
 
 Texture2D shaderTexture;
@@ -153,7 +161,9 @@ float4 main(float4 position : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET
         col *= flick;
     }
 
-    // --- Flash d'allumage (warm-up 1.2 s, au lancement de la fenetre) ---
+    // --- Flash d'allumage (warm-up 1.2 s) ---
+    // Desactive par defaut : Time boucle toutes les 1000 s dans
+    // Windows Terminal, le flash rejouerait periodiquement.
     if (WARMUP > 0.0)
     {
         float t = clamp(Time / 1.2, 0.0, 1.0);
