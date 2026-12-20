@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   test-windows-ps51:
@@ -18,7 +19,29 @@ jobs:
 
       - name: Suite de tests (powershell.exe 5.1)
         shell: powershell
-        run: .\tests\test-retro.ps1
+        run: |
+          try {
+            .\tests\test-retro.ps1
+          }
+          catch {
+            $msg = "$($_.Exception.Message)" -replace "`r?`n", ' | '
+            $pos = "$($_.InvocationInfo.PositionMessage)" -replace "`r?`n", ' | '
+            $stack = "$($_.ScriptStackTrace)" -replace "`r?`n", ' -> '
+            Write-Host "::error title=Echec tests PS 5.1::$msg"
+            $report = "## Echec des tests - Windows PowerShell 5.1`n`n**Message :** $msg`n`n**Position :** $pos`n`n**Stack :** $stack"
+            $report | Out-File -FilePath "ci-failure-ps51.md" -Encoding utf8
+            exit 1
+          }
+
+      - name: Rapport d echec en commentaire de PR
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -f ci-failure-ps51.md ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-ps51.md || true
+          fi
 
   test-windows-pwsh:
     name: Tests - PowerShell 7 (Windows)
@@ -29,7 +52,29 @@ jobs:
 
       - name: Suite de tests (pwsh)
         shell: pwsh
-        run: ./tests/test-retro.ps1
+        run: |
+          try {
+            ./tests/test-retro.ps1
+          }
+          catch {
+            $msg = "$($_.Exception.Message)" -replace "`r?`n", ' | '
+            $pos = "$($_.InvocationInfo.PositionMessage)" -replace "`r?`n", ' | '
+            $stack = "$($_.ScriptStackTrace)" -replace "`r?`n", ' -> '
+            Write-Host "::error title=Echec tests pwsh Windows::$msg"
+            $report = "## Echec des tests - PowerShell 7 (Windows)`n`n**Message :** $msg`n`n**Position :** $pos`n`n**Stack :** $stack"
+            $report | Out-File -FilePath "ci-failure-pwsh-win.md" -Encoding utf8
+            exit 1
+          }
+
+      - name: Rapport d echec en commentaire de PR
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -f ci-failure-pwsh-win.md ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-pwsh-win.md || true
+          fi
 
   test-linux-pwsh:
     name: Tests - PowerShell 7 (Linux)
@@ -40,7 +85,29 @@ jobs:
 
       - name: Suite de tests (pwsh)
         shell: pwsh
-        run: ./tests/test-retro.ps1
+        run: |
+          try {
+            ./tests/test-retro.ps1
+          }
+          catch {
+            $msg = "$($_.Exception.Message)" -replace "`r?`n", ' | '
+            $pos = "$($_.InvocationInfo.PositionMessage)" -replace "`r?`n", ' | '
+            $stack = "$($_.ScriptStackTrace)" -replace "`r?`n", ' -> '
+            Write-Host "::error title=Echec tests pwsh Linux::$msg"
+            $report = "## Echec des tests - PowerShell 7 (Linux)`n`n**Message :** $msg`n`n**Position :** $pos`n`n**Stack :** $stack"
+            $report | Out-File -FilePath "ci-failure-pwsh-linux.md" -Encoding utf8
+            exit 1
+          }
+
+      - name: Rapport d echec en commentaire de PR
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -f ci-failure-pwsh-linux.md ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file ci-failure-pwsh-linux.md || true
+          fi
 
       - name: Hygiene du depot
         run: |
@@ -52,7 +119,7 @@ jobs:
             echo '::error::météo.py est de retour dans le dépôt'
             exit 1
           fi
-          # Aucune clé API ne doit atterrir dans les fichiers suivis.
+          # Aucune cle API ne doit atterrir dans les fichiers suivis.
           if git grep -nE "appid['\"]?\s*[:=]\s*['\"][0-9a-f]{32}['\"]"; then
             echo '::error::clé API en clair détectée'
             exit 1
@@ -63,7 +130,7 @@ jobs:
             exit 1
           fi
           # Les scripts PowerShell et le shader doivent rester en ASCII pur
-          # (compatibilité Windows PowerShell 5.1 sans BOM).
+          # (compatibilite Windows PowerShell 5.1 sans BOM).
           bad=$(git ls-files '*.ps1' '*.hlsl' | while read -r f; do
             if LC_ALL=C grep -qP '[^\x00-\x7F]' "$f"; then echo "$f"; fi
           done)
